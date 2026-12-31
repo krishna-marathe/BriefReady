@@ -21,7 +21,7 @@ RUN printf 'server {\n\
     proxy_pass http://backend:8000/api/;\n\
     proxy_set_header Host $host;\n\
     proxy_set_header X-Real-IP $remote_addr;\n\
-    proxy_read_timeout 40s;\n\
+    proxy_read_timeout 45s;\n\
   }\n\
   location / {\n\
     try_files $uri $uri/ /index.html;\n\

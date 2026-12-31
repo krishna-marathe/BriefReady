@@ -18,11 +18,13 @@ BriefReady consists of two services:
 |---|---|---|---|
 | `ENVIRONMENT` | Yes | `development` | Set `production` in live deployments (disables `/docs` unless `ENABLE_DOCS=true`) |
 | `ALLOWED_ORIGINS` | Yes | `http://localhost:5173,...` | Explicit origin allowlist; never use `*` in production |
-| `LLM_PROVIDER` | For `/analyze` | `""` | `openai`, `gemini`, or custom OpenAI-compatible |
-| `LLM_MODEL` | For `/analyze` | `""` | Verified official model ID |
-| `LLM_API_KEY` | For `/analyze` | `""` | Backend-only secret; never expose to frontend |
+| `LLM_PROVIDER` | For `/analyze` | `""` | `adaption` (primary), `openai`, `gemini`, or `ollama` (local) |
+| `LLM_MODEL` | For `/analyze` | `""` | Verified model ID (e.g. `qwen4-35b-a3b` on Adaption) |
+| `LLM_API_KEY` | Hosted providers | `""` | Backend-only secret (not required for local `ollama`) |
 | `LLM_TIMEOUT_SECONDS` | No | `25` | Upstream LLM call timeout |
+| `REQUEST_TIMEOUT_SECONDS` | No | `40` | Total backend analysis deadline |
 | `LLM_MAX_CONCURRENT_REQUESTS` | No | `5` | Bounded concurrency semaphore |
+| `LLM_MAX_RPM` | No | `20` | Global outbound provider RPM budget across concurrent requests |
 | `ANALYSIS_RATE_LIMIT_PER_MINUTE` | No | `20` | In-process per-IP limit (use Redis/gateway for multi-instance) |
 | `TRUSTED_PROXY_HEADERS` | No | `false` | Set `true` only behind a trusted reverse proxy |
 
@@ -30,7 +32,7 @@ BriefReady consists of two services:
 | Variable | Required | Default | Notes |
 |---|---|---|---|
 | `VITE_API_BASE_URL` | Yes | `http://127.0.0.1:8000` | Use `same-origin` in Docker (Nginx proxies `/api/` to `backend:8000`) |
-| `VITE_API_TIMEOUT_MS` | No | `35000` | Exceeds backend `30s` analysis deadline so `504` responses surface cleanly |
+| `VITE_API_TIMEOUT_MS` | No | `45000` | Exceeds backend `40s` analysis deadline so `504` responses surface cleanly |
 
 ---
 

@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     max_request_body_bytes: int = Field(default=65536, ge=1024, le=1_048_576)
     max_project_request_chars: int = Field(default=20000, ge=100, le=100_000)
-    request_timeout_seconds: int = Field(default=30, ge=1, le=120)
+    request_timeout_seconds: int = Field(default=40, ge=1, le=120)
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     enable_docs: bool | None = None
@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     llm_max_retries: int = Field(default=1, ge=0, le=5)
     llm_max_output_tokens: int = Field(default=2048, ge=256, le=16384)
     llm_max_concurrent_requests: int = Field(default=5, ge=1, le=50)
+    llm_max_rpm: int = Field(default=20, ge=1, le=1000)
     semantic_verification_enabled: bool = True
 
     # Analysis API protection

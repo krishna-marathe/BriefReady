@@ -15,7 +15,10 @@ from app.providers.exceptions import (
     ProviderUnavailableError,
 )
 from app.providers.factory import create_llm_provider
-from app.providers.hosted_provider import HostedOpenAICompatibleProvider
+from app.providers.hosted_provider import (
+    GlobalProviderRateBudget,
+    HostedOpenAICompatibleProvider,
+)
 from app.schemas.common import Classification, Modality, RequirementCategory, ScopeDirection
 from app.schemas.requirement import CandidateRequirement
 
@@ -164,3 +167,28 @@ def test_reconciler_deduplicates_and_detects_conflicts() -> None:
     assert res.candidates[0].modality == Modality.CONDITIONAL
     assert res.candidates[0].condition == "if the budget allows"
     assert len(res.conflicts) == 1
+
+
+@pytest.mark.anyio
+async def test_adaption_and_ollama_provider_factory_and_global_rate_budget() -> None:
+    # Adaption requires API key
+    s_no_key = Settings(
+        environment="test",
+        llm_provider="adaption",
+        llm_model="qwen4-35b-a3b",
+        llm_api_key=None,
+    )
+    with pytest.raises(ProviderNotConfiguredError):
+        create_llm_provider(s_no_key)
+
+    # Ollama works without API key
+    s_ollama = Settings(environment="test", llm_provider="ollama", llm_model="qwen2.5:7b")
+    p_ollama = create_llm_provider(s_ollama)
+    assert p_ollama.provider_name == "ollama"
+
+    # GlobalProviderRateBudget enforces RPM across concurrent callers
+    budget = GlobalProviderRateBudget(max_rpm=2)
+    await budget.acquire()
+    await budget.acquire()
+    with pytest.raises(ProviderRateLimitError):
+        await budget.acquire()

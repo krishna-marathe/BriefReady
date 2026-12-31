@@ -5,7 +5,7 @@
 BriefReady turns one pasted natural-language client project request (from chat or email) into an editable project brief, a confirmed deliverables checklist, and a prioritised list of clarification questions—without presenting assumptions as facts.
 
 > [!NOTE]
-> **Current Status**: **Phase 4 (Complete Frontend, Real API Integration, Vitest + Playwright E2E, and Round 2 Deployment Preparation)** implemented. Live hosted LLM inference remains pending authorized provider credentials; automated tests use `httpx.MockTransport` and scripted mock providers. Round 3 improvements (clickable source highlighting, advanced conflict resolution, interactive clarification loop) are scheduled for Phase 5.
+> **Current Status**: **Phase 4.1 (Adaption Hosted LLM Integration, Live Verification & Round 2 Release Preparation)** complete. Live inference verified end-to-end with **Adaption (`qwen4-35b-a3b`)** across Docker Compose (`127.0.0.1:3000` → `backend:8000`) and all 4 live smoke tests (`25/25` exact quote validity). Local `ollama` remains supported as an optional offline provider. Round 3 improvements are scheduled for Phase 5.
 
 ---
 
