@@ -1,0 +1,53 @@
+profile_id: general_software
+name: General software development
+description: Backend services, scripts, automations, CLI tools, and custom software integrations.
+is_fallback: false
+relevant_categories:
+  - deliverable
+  - feature
+  - constraint
+  - deadline
+  - responsibility
+  - exclusion
+decision_fields:
+  - key: functional_scope
+    label: Functional requirements & inputs/outputs
+    description: Expected inputs, processing rules, outputs, and edge cases.
+    priority: P1
+    applicable_by_default: true
+  - key: tech_stack_environment
+    label: Technology stack & runtime environment
+    description: Required languages, frameworks, OS, or deployment environment.
+    priority: P1
+    applicable_by_default: true
+  - key: data_integrations
+    label: Data sources & external integrations
+    description: APIs, databases, file formats, and credentials ownership.
+    priority: P1
+    applicable_by_default: true
+  - key: error_handling_ops
+    label: Reliability, logging & maintenance
+    description: Error recovery, monitoring, documentation, and post-delivery support.
+    priority: P2
+    applicable_by_default: true
+  - key: timeline
+    label: Timeline
+    description: Delivery milestones and UAT schedule.
+    priority: P1
+    applicable_by_default: true
+  - key: acceptance_criteria
+    label: Acceptance criteria
+    description: Automated tests, benchmarks, or sign-off criteria.
+    priority: P2
+    applicable_by_default: true
+default_question_priorities:
+  functional_scope: P1
+  tech_stack_environment: P1
+  data_integrations: P1
+  timeline: P1
+  error_handling_ops: P2
+  acceptance_criteria: P2
+relevance_conditions:
+  - Ask about credentials and sandbox access only when third-party APIs are involved.
+contextual_rules:
+  - Preserve explicit tech stack constraints and explicit exclusions verbatim.

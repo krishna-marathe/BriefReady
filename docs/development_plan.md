@@ -1,0 +1,74 @@
+# Development Plan — BriefReady
+
+## 1. Hackathon Timeline & Phase Alignment
+
+Aligned with the **MeetAndHack Hackathon 2026–27** schedule (all times IST):
+- **Round 1 (The Plan)**: 29–30 Dec 2026 — Problem validation, solution architecture, proposal submission.
+- **Round 2 (Functional Product Development)**: 31 Dec 2026 – 3 Jan 2027 — Core MVP build, integration, testing, deployment, and naming 3 Round 3 improvements.
+- **Round 3 (Final Product Improvement)**: 5–8 Jan 2027 — Complete core features, deliver the 3 improvements, validate reliability/UX/privacy/a11y, submit final product & report.
+- **Post-Hackathon**: Optional iterative expansion based on user validation.
+
+---
+
+## 2. Phase-Wise Implementation Roadmap
+
+### Phase 0: Foundational Documentation *(Current Phase — Complete)*
+- Inspect workspace (`Problem_statement.txt`, `BriefRead_Dhurandhar_Krishna_Marathe.pdf`).
+- Establish `AGENTS.md`, `README.md`, and `docs/*` specifications.
+- **Exit Gate**: Human approval of Phase 0 documentation before writing application code.
+
+### Phase 1: Project Scaffolding, Contracts & Profiles *(Implemented)*
+- Initialized Git repository with `.gitignore` (excluding `.env`, build artifacts, and private proposal PDF).
+- Implemented `backend/` (FastAPI, Pydantic v2, Pydantic Settings, structured JSON logging, middleware, error handlers, `LLMProvider` boundary).
+- Implemented all 16 typed data contracts in `backend/app/schemas/` and matching TypeScript types in `frontend/src/types/contracts.ts`, including Python code-point ↔ JS UTF-16 offset conversion.
+- Created 8 bundled YAML domain profiles (`website`, `web_app`, `ecommerce`, `mobile_app`, `ui_ux_design`, `general_software`, `marketing_creative`, `general` fallback) with startup validation.
+- Implemented `GET /api/v1/health` and `GET /api/v1/profiles`.
+- Scaffolded `frontend/` (React, TypeScript strict mode, Vite, Tailwind CSS, shadcn/ui-style primitives, React Router, Zustand, typed API client).
+- Added Pytest, Vitest, Dockerfiles, `docker-compose.yml`, and `.github/workflows/ci.yml`.
+- **Exit Gate**: Human approval of Phase 1 before beginning Phase 2.
+
+### Phase 2: Intake, Deterministic NLP & Evidence Gate *(Round 2 — Day 1–2)*
+- Implement `intake/` (text validation, character-span segmenter, PII privacy warning scanner).
+- Implement `nlp/` (vague-term scanner, date/quantity extractor, exclusion marker detector).
+- Implement `validation/` (verbatim quote + character-span verifier, rule-enforced `Unclear` downgrade, fail-closed rejection).
+- Write comprehensive unit tests with edge-case fixtures (prompt injection strings, missing quotes, exclusions, quantities).
+
+### Phase 3: LLM Adapter, Gap Engine & Brief Builder *(Round 2 — Day 2)*
+- Implement configurable `LLMProvider` adapter with strict untrusted-input delimiters, timeouts, and honest error mapping (`502`/`504`/`429`).
+- Benchmark and select primary hosted LLM provider/model.
+- Implement `gaps/` (profile-driven missing decision detector + `P1`/`P2`/`P3` question prioritizer).
+- Implement `brief/` (confirmed-only brief assembler, `"To be confirmed"` enforcement, deliverables checklist, explainable readiness summary).
+- Wire `POST /api/v1/analyze` and test end-to-end with mocked and live LLM integration tests.
+
+### Phase 4: Frontend Workspace & Round 2 MVP Integration *(Round 2 — Day 3)*
+- Build React + Tailwind + shadcn/ui workspace:
+  - Request intake panel with sample presets and privacy warning banner.
+  - Immutable Original Request panel.
+  - Classified Requirements & Missing Decisions panel (`Confirmed` / `Unclear` / `Missing` badges + exact quotes).
+  - Editable Project Brief & Deliverables Checklist (`"To be confirmed"` highlighting, inline edits, manual additions).
+  - Prioritised Client Questions panel with one-click copy.
+  - Optional `localStorage` draft persistence.
+- Run Vitest component tests and Playwright E2E smoke tests.
+- Containerize (`Dockerfile` + `docker-compose.yml`) and deploy Round 2 live demo.
+
+### Phase 5: Round 3 Advanced Improvements & Hardening *(Round 3 — 5–8 Jan 2027)*
+- **Improvement 1**: Clickable source evidence highlighting (click item → scroll & highlight `start_char..end_char` in Original Request).
+- **Improvement 2**: Contradiction & conflict detection (`ConflictItem[]` + UI conflict callouts).
+- **Improvement 3**: Interactive clarification & revalidation loop (`POST /api/v1/revalidate` + answer input UI + provenance badges).
+- Execute 30-request evaluation & 5-user pilot test (`docs/evaluation_plan.md`).
+- Accessibility audit (keyboard nav, ARIA, contrast), security review, and final Round 3 submission.
+
+### Phase 6: Post-Hackathon Evolution *(Tier E — Future)*
+- Only after hackathon completion and user validation: file uploads, multilingual support, optional PostgreSQL persistence, team workspaces, and optional external integrations.
+
+---
+
+## 3. Dependencies & Risk Register
+
+| Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|
+| **LLM Hallucinated Quotes** | High | Critical | Deterministic verbatim quote + span verifier rejects/downgrades ungrounded claims before brief assembly. |
+| **LLM JSON Malformed / Timeout** | Medium | High | Strict Pydantic validation, bounded retries, explicit `502`/`504` error UI with retry—never fabricate results. |
+| **Prompt Injection in Client Text** | Medium | High | XML/delimiter isolation, system-level untrusted-data framing, output schema & quote-grounding enforcement. |
+| **Scope Creep During Hackathon** | High | Medium | Strict Tier A–E separation; no DB, auth, or external integrations in MVP. |
+| **Vague Terms Marked Confirmed** | Medium | High | Deterministic NLP vague-term scanner overrides LLM `Confirmed` status to `Unclear`. |

@@ -1,0 +1,54 @@
+profile_id: marketing_creative
+name: Marketing and creative projects
+description: Campaigns, copywriting, video/content production, SEO, and launch assets.
+is_fallback: false
+relevant_categories:
+  - deliverable
+  - feature
+  - constraint
+  - deadline
+  - responsibility
+  - exclusion
+decision_fields:
+  - key: campaign_goal_audience
+    label: Campaign goal & target audience
+    description: Primary objective, channels, and target audience segment.
+    priority: P1
+    applicable_by_default: true
+  - key: creative_deliverables
+    label: Specific creative deliverables
+    description: Exact asset formats, word counts, durations, or channel sizes.
+    priority: P1
+    applicable_by_default: true
+  - key: source_materials
+    label: Source materials & brand voice
+    description: Existing brand guidelines, product info, and media provided by client.
+    priority: P2
+    applicable_by_default: true
+  - key: revision_approvals
+    label: Revision rounds & approval workflow
+    description: Included review cycles and final stakeholder sign-off.
+    priority: P2
+    applicable_by_default: true
+  - key: timeline
+    label: Campaign launch & delivery dates
+    description: Draft review dates and final publication deadline.
+    priority: P1
+    applicable_by_default: true
+  - key: ad_spend_ownership
+    label: Distribution & ad spend ownership
+    description: Clarify whether media buying or publishing is included or client-managed.
+    priority: P2
+    applicable_by_default: false
+    required_when: When paid ads or campaign management are mentioned.
+default_question_priorities:
+  campaign_goal_audience: P1
+  creative_deliverables: P1
+  timeline: P1
+  source_materials: P2
+  revision_approvals: P2
+  ad_spend_ownership: P2
+relevance_conditions:
+  - Only ask about ad spend if paid media management is mentioned.
+contextual_rules:
+  - Flag vague performance claims ('viral', 'high-converting') as unclear expectations.

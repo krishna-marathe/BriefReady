@@ -1,0 +1,52 @@
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.secret
+
+# Private proposal PDF (contains personal contact info; preserved locally)
+BriefRead_Dhurandhar_Krishna_Marathe.pdf
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+dist/
+build/
+*.tsbuildinfo
+.eslintcache
+
+# Testing & Playwright
+playwright-report/
+test-results/
+
+# Logs & OS / Editor files
+*.log
+logs/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local drafts & private evaluation data
+local_drafts/
+private_eval/
+*.local.json

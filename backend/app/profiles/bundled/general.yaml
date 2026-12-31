@@ -1,0 +1,54 @@
+profile_id: general
+name: General projects
+description: Fallback profile for any project request that does not match a specialized category.
+is_fallback: true
+relevant_categories:
+  - deliverable
+  - feature
+  - constraint
+  - deadline
+  - responsibility
+  - exclusion
+decision_fields:
+  - key: core_deliverables
+    label: Core deliverables
+    description: Concrete outputs expected at project completion.
+    priority: P1
+    applicable_by_default: true
+  - key: scope_boundaries
+    label: Scope boundaries & exclusions
+    description: Explicit inclusions and items considered out of scope.
+    priority: P1
+    applicable_by_default: true
+  - key: client_responsibilities
+    label: Client inputs & responsibilities
+    description: Materials, access, or decisions the client must supply.
+    priority: P1
+    applicable_by_default: true
+  - key: timeline
+    label: Timeline & deadlines
+    description: Target completion date or key milestones.
+    priority: P1
+    applicable_by_default: true
+  - key: budget
+    label: Budget constraints
+    description: Budget range or commercial constraints when relevant.
+    priority: P2
+    applicable_by_default: false
+    required_when: When budget or fixed-bid estimation is referenced.
+  - key: acceptance_criteria
+    label: Acceptance criteria
+    description: How completion and quality will be verified.
+    priority: P2
+    applicable_by_default: true
+default_question_priorities:
+  core_deliverables: P1
+  scope_boundaries: P1
+  client_responsibilities: P1
+  timeline: P1
+  budget: P2
+  acceptance_criteria: P2
+relevance_conditions:
+  - Keep questions focused on the highest-impact unresolved decisions.
+contextual_rules:
+  - Use as fallback only when no specialized profile applies.

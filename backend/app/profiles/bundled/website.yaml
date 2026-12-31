@@ -1,0 +1,68 @@
+profile_id: website
+name: Website
+description: Marketing, informational, portfolio, or booking websites.
+is_fallback: false
+relevant_categories:
+  - deliverable
+  - feature
+  - constraint
+  - deadline
+  - responsibility
+  - exclusion
+decision_fields:
+  - key: required_pages
+    label: Required pages
+    description: Number and types of pages or sections needed (e.g., Home, About, Contact).
+    priority: P1
+    applicable_by_default: true
+  - key: functional_features
+    label: Functional features
+    description: Interactive capabilities such as forms, booking, search, or CMS.
+    priority: P1
+    applicable_by_default: true
+  - key: content_ownership
+    label: Content ownership
+    description: Who provides copy, images, brand assets, and translations.
+    priority: P1
+    applicable_by_default: true
+  - key: design_requirements
+    label: Design requirements
+    description: Visual style references, brand guidelines, or responsive expectations.
+    priority: P2
+    applicable_by_default: true
+  - key: timeline
+    label: Timeline
+    description: Target launch date, milestones, or review windows.
+    priority: P1
+    applicable_by_default: true
+  - key: budget
+    label: Budget
+    description: Commercial budget range or pricing constraints when relevant.
+    priority: P2
+    applicable_by_default: false
+    required_when: When client requests a fixed quote or implies paid third-party tools.
+  - key: hosting_responsibility
+    label: Hosting responsibility
+    description: Who owns domain registration, DNS, SSL, and hosting setup.
+    priority: P2
+    applicable_by_default: true
+  - key: acceptance_criteria
+    label: Acceptance criteria
+    description: Definition of done, browser support, and sign-off process.
+    priority: P2
+    applicable_by_default: true
+default_question_priorities:
+  required_pages: P1
+  functional_features: P1
+  content_ownership: P1
+  timeline: P1
+  design_requirements: P2
+  hosting_responsibility: P2
+  acceptance_criteria: P2
+  budget: P2
+relevance_conditions:
+  - Only ask about CMS or blog management if ongoing client edits are mentioned or implied.
+  - Only ask about budget if scope implies paid plugins, custom integrations, or fixed-price quoting.
+contextual_rules:
+  - Flag subjective aesthetic terms such as 'modern', 'clean', or 'simple' as unclear.
+  - Flag relative urgency phrases such as 'ASAP' or 'quickly' as unclear deadlines.

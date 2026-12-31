@@ -1,0 +1,65 @@
+profile_id: ecommerce
+name: E-commerce
+description: Online storefronts, product catalogues, checkout, and order management systems.
+is_fallback: false
+relevant_categories:
+  - deliverable
+  - feature
+  - constraint
+  - deadline
+  - responsibility
+  - exclusion
+decision_fields:
+  - key: product_catalogue
+    label: Product catalogue
+    description: Product count, variants (size/color), categories, and digital vs. physical goods.
+    priority: P1
+    applicable_by_default: true
+  - key: checkout_workflow
+    label: Checkout workflow
+    description: Guest vs. account checkout, cart rules, taxes, and discounts.
+    priority: P1
+    applicable_by_default: true
+  - key: payment_requirements
+    label: Payment requirements
+    description: Payment gateways (Stripe, Razorpay, PayPal), currencies, and refund handling.
+    priority: P1
+    applicable_by_default: true
+  - key: inventory
+    label: Inventory management
+    description: Stock tracking, low-stock alerts, or external ERP/POS sync.
+    priority: P2
+    applicable_by_default: true
+  - key: delivery
+    label: Delivery & shipping
+    description: Shipping zones, flat/carrier rates, local pickup, or fulfillment rules.
+    priority: P1
+    applicable_by_default: true
+  - key: order_management
+    label: Order management
+    description: Order status notifications, invoices, returns, and admin workflows.
+    priority: P2
+    applicable_by_default: true
+  - key: content_ownership
+    label: Product data & media ownership
+    description: Who supplies product descriptions, SKUs, pricing, and photography.
+    priority: P2
+    applicable_by_default: true
+  - key: timeline
+    label: Timeline
+    description: Target store launch date and testing window.
+    priority: P1
+    applicable_by_default: true
+default_question_priorities:
+  product_catalogue: P1
+  checkout_workflow: P1
+  payment_requirements: P1
+  delivery: P1
+  timeline: P1
+  inventory: P2
+  order_management: P2
+  content_ownership: P2
+relevance_conditions:
+  - Skip physical shipping questions if the catalogue is explicitly digital-only.
+contextual_rules:
+  - Distinguish between catalog-only sites and full transactional checkout.

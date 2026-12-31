@@ -1,0 +1,53 @@
+profile_id: mobile_app
+name: Mobile application
+description: iOS, Android, or cross-platform mobile applications.
+is_fallback: false
+relevant_categories:
+  - deliverable
+  - feature
+  - constraint
+  - deadline
+  - responsibility
+  - exclusion
+decision_fields:
+  - key: target_platforms
+    label: Target platforms
+    description: iOS, Android, or both, plus minimum supported OS versions.
+    priority: P1
+    applicable_by_default: true
+  - key: core_screens_flows
+    label: Core screens & offline behavior
+    description: Key user flows, push notifications, camera/GPS, and offline support.
+    priority: P1
+    applicable_by_default: true
+  - key: backend_api
+    label: Backend & API availability
+    description: Whether a backend API already exists or must be built.
+    priority: P1
+    applicable_by_default: true
+  - key: store_publishing
+    label: App Store & Play Store publishing
+    description: Who owns developer accounts and handles store review submissions.
+    priority: P2
+    applicable_by_default: true
+  - key: timeline
+    label: Timeline
+    description: Target beta/TestFlight and public store release dates.
+    priority: P1
+    applicable_by_default: true
+  - key: acceptance_criteria
+    label: Acceptance criteria
+    description: Target devices, testing scope, and release sign-off.
+    priority: P2
+    applicable_by_default: true
+default_question_priorities:
+  target_platforms: P1
+  core_screens_flows: P1
+  backend_api: P1
+  timeline: P1
+  store_publishing: P2
+  acceptance_criteria: P2
+relevance_conditions:
+  - Ask about hardware permissions (GPS, camera, Bluetooth) only when relevant features are requested.
+contextual_rules:
+  - Flag 'mobile app' without platform specification (iOS/Android) as missing or unclear.

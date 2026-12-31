@@ -1,0 +1,60 @@
+profile_id: web_app
+name: Web application / SaaS
+description: Interactive web applications, portals, dashboards, and SaaS products.
+is_fallback: false
+relevant_categories:
+  - deliverable
+  - feature
+  - constraint
+  - deadline
+  - responsibility
+  - exclusion
+decision_fields:
+  - key: user_roles_auth
+    label: User roles & authentication
+    description: Login methods, user roles, permissions, and account management.
+    priority: P1
+    applicable_by_default: true
+  - key: core_workflows
+    label: Core workflows & data model
+    description: Primary user journeys, CRUD entities, and state transitions.
+    priority: P1
+    applicable_by_default: true
+  - key: integrations_apis
+    label: External integrations & APIs
+    description: Third-party services, webhooks, or existing backend systems.
+    priority: P1
+    applicable_by_default: true
+  - key: hosting_deployment
+    label: Hosting & deployment environment
+    description: Cloud provider, database hosting, and environment ownership.
+    priority: P2
+    applicable_by_default: true
+  - key: timeline
+    label: Timeline & MVP milestones
+    description: Target MVP release date and phased delivery expectations.
+    priority: P1
+    applicable_by_default: true
+  - key: non_functional_constraints
+    label: Performance, security & compliance
+    description: Expected user scale, data privacy, or compliance requirements.
+    priority: P2
+    applicable_by_default: false
+    required_when: When handling sensitive data, payments, or multi-tenant SaaS access.
+  - key: acceptance_criteria
+    label: Acceptance criteria
+    description: Testing, staging sign-off, and definition of done.
+    priority: P2
+    applicable_by_default: true
+default_question_priorities:
+  user_roles_auth: P1
+  core_workflows: P1
+  integrations_apis: P1
+  timeline: P1
+  hosting_deployment: P2
+  non_functional_constraints: P2
+  acceptance_criteria: P2
+relevance_conditions:
+  - Ask about multi-tenancy only when organization or team accounts are mentioned.
+contextual_rules:
+  - Flag broad terms like 'dashboard', 'portal', or 'admin panel' without listed metrics or actions as unclear.

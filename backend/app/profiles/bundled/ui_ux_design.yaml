@@ -1,0 +1,53 @@
+profile_id: ui_ux_design
+name: UI/UX design and branding
+description: Wireframes, UI systems, prototypes, logos, and visual identity deliverables.
+is_fallback: false
+relevant_categories:
+  - deliverable
+  - feature
+  - constraint
+  - deadline
+  - responsibility
+  - exclusion
+decision_fields:
+  - key: design_deliverables
+    label: Design deliverables & format
+    description: Wireframes, high-fidelity mockups, Figma source files, or brand guidelines.
+    priority: P1
+    applicable_by_default: true
+  - key: screen_or_asset_count
+    label: Scope & screen/asset count
+    description: Number of screens, states, or brand assets included.
+    priority: P1
+    applicable_by_default: true
+  - key: brand_inputs
+    label: Existing brand assets & references
+    description: Existing logo, colors, typography, or style references provided by client.
+    priority: P2
+    applicable_by_default: true
+  - key: revision_rounds
+    label: Revision rounds & feedback ownership
+    description: Number of included feedback cycles and primary client approver.
+    priority: P1
+    applicable_by_default: true
+  - key: timeline
+    label: Timeline
+    description: First draft review date and final handoff deadline.
+    priority: P1
+    applicable_by_default: true
+  - key: implementation_boundary
+    label: Design-only vs. code handoff
+    description: Confirm whether development/coding is excluded from this engagement.
+    priority: P2
+    applicable_by_default: true
+default_question_priorities:
+  design_deliverables: P1
+  screen_or_asset_count: P1
+  revision_rounds: P1
+  timeline: P1
+  brand_inputs: P2
+  implementation_boundary: P2
+relevance_conditions:
+  - Clarify whether responsive mobile/desktop variants are expected for each screen.
+contextual_rules:
+  - Flag subjective style words ('sleek', 'modern', 'minimalist') as requiring visual references.
