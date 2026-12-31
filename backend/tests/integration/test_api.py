@@ -76,3 +76,11 @@ def test_oversized_body_without_content_length_rejected() -> None:
         resp = client.post("/api/v1/health", content=b"x" * 2048)
         assert resp.status_code == 413
         assert resp.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
+
+
+def test_production_rejects_wildcard_cors() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="Wildcard"):
+        Settings(environment="production", allowed_origins="*")

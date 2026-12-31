@@ -52,7 +52,8 @@ def register_exception_handlers(app: FastAPI, settings: Settings) -> None:
                 details=exc.details,
             )
         )
-        return JSONResponse(status_code=exc.status_code, content=body.model_dump())
+        headers = {"Retry-After": "60"} if exc.status_code == 429 else None
+        return JSONResponse(status_code=exc.status_code, content=body.model_dump(), headers=headers)
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation_error(

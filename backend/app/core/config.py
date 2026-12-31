@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,6 +58,14 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @model_validator(mode="after")
+    def _validate_production_safety(self) -> "Settings":
+        if self.environment == "production" and "*" in self.cors_origins:
+            raise ValueError(
+                "Wildcard '*' is not permitted in ALLOWED_ORIGINS when ENVIRONMENT=production."
+            )
+        return self
 
     @property
     def cors_origins(self) -> list[str]:
