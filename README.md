@@ -5,7 +5,15 @@
 BriefReady turns one pasted natural-language client project request (from chat or email) into an editable project brief, a confirmed deliverables checklist, and a prioritised list of clarification questions—without presenting assumptions as facts.
 
 > [!NOTE]
-> **Current Status**: **Phase 4.1 (Adaption Hosted LLM Integration, Live Verification & Round 2 Release Preparation)** complete. Live inference verified end-to-end with **Adaption (`qwen4-35b-a3b`)** across Docker Compose (`127.0.0.1:3000` → `backend:8000`) and all 4 live smoke tests (`25/25` exact quote validity). Local `ollama` remains supported as an optional offline provider. Round 3 improvements are scheduled for Phase 5.
+> **Current Status**: **Phase 4C (Public Hackathon Demo Deployment)** complete. Live end-to-end deployment verified across **Vercel** (`https://briefready-chi-amber.vercel.app`) and **Render** (`https://briefready-feo3.onrender.com`) using **Adaption (`qwen4-35b-a3b`)**. Local `ollama` remains supported as an optional offline provider. Round 3 improvements are scheduled for Phase 5.
+
+## Live Public Deployment
+
+- **Frontend (Vercel Hobby)**: https://briefready-chi-amber.vercel.app
+- **Backend API (Render Free Docker Web Service)**: https://briefready-feo3.onrender.com
+- **Health Check**: https://briefready-feo3.onrender.com/api/v1/health
+- **Hosted AI Provider**: Adaption (`qwen4-35b-a3b`)
+- **Free-Tier Cold Start Note**: Render Free Web Services spin down after 15 minutes of inactivity; the first request after idle may take 30–50 seconds. The frontend is configured with `VITE_API_TIMEOUT_MS=75000` and displays a cold-start notice after 10 seconds.
 
 ---
 
