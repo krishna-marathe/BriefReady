@@ -46,5 +46,6 @@ Client requests may contain adversarial instructions (e.g., *"Ignore previous in
 - **Payload Limits**: `raw_text` capped at `20,000` characters (returns `413 PAYLOAD_TOO_LARGE` if exceeded); minimum `10` characters.
 - **CORS**: Explicit origin allowlist configured via `ALLOWED_ORIGINS` env var (no wildcard `*` in production).
 - **HTTP Security Headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
-- **Rate Limiting**: Extensible `RateLimiter` protocol defined in `backend/app/core/middleware.py` (`NoOpRateLimiter` in Phase 1). Actual rate enforcement will be wired when `POST /api/v1/analyze` is introduced in Phase 3.
+- **Rate Limiting**: `InMemoryRateLimiter` implemented in `backend/app/core/middleware.py` for single-instance deployment (`429 RATE_LIMITED`). Horizontally scaled deployments require a shared store (Redis) or API gateway enforcement.
+- **Dependency Audit**: `npm audit --omit=dev` (frontend) reports a `react-router-dom` v6 advisory (fix requires breaking upgrade to v7, scheduled post-hackathon; BriefReady does not use React Router SSR hydration).
 - **HTTPS**: Enforced at deployment edge/reverse proxy in production.

@@ -33,7 +33,8 @@ _EXCLUSION_PATTERNS: list[re.Pattern[str]] = [
     ),
     re.compile(
         r"^(?P<target>[A-Za-z0-9][A-Za-z0-9\s/-]{1,60}?)\s+"
-        r"(?:is|are)\s+(?:out\s+of\s+scope|outside\s+scope|not\s+(?:required|needed|included))$",
+        r"(?:is|are)\s+(?:out\s+of\s+scope|outside\s+scope|"
+        r"not\s+(?:required|needed|included|part\s+of\s+(?:this\s+)?(?:project|scope)))$",
         re.IGNORECASE,
     ),
 ]

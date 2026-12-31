@@ -19,19 +19,14 @@
 
 ## 2. Evaluation Dataset & Pilot Protocol (Rounds 2–3)
 
-### Test Corpus (Planned)
-- **Size**: `30` realistic sample project requests spanning:
-  - Marketing / business websites
-  - Web applications & dashboards
-  - Mobile apps
-  - Design / branding requests
-  - Adversarial / edge-case requests (extremely vague 1-liners, contradictory constraints, explicit exclusions, prompt-injection attempts)
-- **Ground Truth**: Human annotations marking expected `Confirmed` items, `Unclear` phrases, `Missing` `P1` decisions, and `Conflict` pairs.
+### Test Corpus (Implemented: `backend/tests/fixtures/evaluation_corpus.json`)
+- **Size**: `30` synthetic project requests (`5` clear, `6` vague, `6` incomplete, `5` conflicting, `4` conditional, `4` adversarial/invalid) across all `8` domain profiles, with `14` marked `held_out: true`.
+- **Reproducible Runner**: `python backend/scripts/run_evaluation.py` (measures offline deterministic pipeline; live hosted LLM evaluation requires authorized credentials).
+- **Ground Truth**: Manual annotations for expected profile, confirmed quotes, unclear phrases, exclusions, conditional quotes, suppressed gaps, and `must_not_confirm` invariants.
 
-### Pilot User Study (Planned)
+### Pilot User Study (Planned — Not Yet Executed)
 - **Participants**: At least `5` pilot users (freelancers, student developers, or small-team leads).
-- **Tasks**: Review sample requests, inspect evidence, edit the brief, and copy client questions.
-- **Recorded Signals**: Completion time, manual corrections needed, UI friction points, error rates, and ease-of-use rating.
+- **Procedure**: Each participant reviews 3–5 sample requests, inspects source quotes, edits the generated brief, toggles deliverables, and copies client questions while timing completion and recording ease-of-use (`1–5`) and friction points. No pilot data has been collected yet.
 
 ---
 

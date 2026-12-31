@@ -35,11 +35,11 @@ This document defines the verifiable pass/fail criteria required to complete eac
 
 ---
 
-## 3. Round 3 Final Product Acceptance Criteria (Tier C + Evaluation)
+## 3. Round 3 Final Product Acceptance Criteria (Tier C — Improvement Commitments)
 
-- **AC-14 (Clickable Evidence)**: Clicking any `Confirmed` or `Unclear` item highlights and scrolls to the exact character span in the Original Request panel.
-- **AC-15 (Conflict Detection)**: Contradictory requirements in test fixtures are detected and surfaced as `ConflictItem` records with both source citations.
-- **AC-16 (Clarification Loop)**: Submitting a client answer via `/api/v1/revalidate` resolves the targeted `Unclear`/`Missing` item with `origin: "clarification_resolved"`, updates the brief and readiness state, and leaves `raw_text` untouched.
+1. **Improvement 1 — Interactive Evidence Navigator (`AC-14`)**: Clicking any `Confirmed` or `Unclear` requirement card (including multi-span items) scrolls to and highlights the exact `[start_offset, end_offset)` span(s) in `OriginalSourcePanel` using UTF-16 offset conversion.
+2. **Improvement 2 — Conflict Intelligence and Resolution (`AC-15`)**: Contradictory requirements, deadlines, responsibilities, and scope inclusions/exclusions are surfaced in side-by-side conflict cards with both citations and a transparent resolution workflow.
+3. **Improvement 3 — Interactive Clarification Loop (`AC-16`)**: `POST /api/v1/revalidate` records client answers as separate `client_clarification` sources, revalidates affected requirements, preserves original `raw_text` and provenance, and regenerates the brief and readiness state.
 - **AC-17 (Readiness Assessment)**: Readiness indicator accurately reflects `p1_blocker_count`, `unclear_count`, and `confirmed_count`.
-- **AC-18 (Evaluation & Pilot)**: Evaluation script runs on the 30-request test corpus and pilot feedback from ≥ 5 users is documented without inventing metrics.
+- **AC-18 (Evaluation & Pilot)**: Live hosted LLM evaluation runs on the 30-request test corpus and pilot feedback from ≥ 5 users is documented without inventing metrics.
 - **AC-19 (Accessibility)**: Full keyboard navigation, visible focus rings, ARIA labels on interactive controls, and non-color-only status badges verified.

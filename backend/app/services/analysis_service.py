@@ -263,11 +263,13 @@ class AnalysisService:
             inc_quote = (
                 inc.evidence_spans[0].quote if inc.evidence_spans else inc.statement
             ).lower()
+            inc_tokens = {w for w in inc_quote.split() if len(w) >= 5}
             for exc in exclusions:
                 exc_quote = (
                     exc.evidence_spans[0].quote if exc.evidence_spans else exc.statement
                 ).lower()
-                if inc_quote and inc_quote in exc_quote:
+                exc_tokens = {w for w in exc_quote.split() if len(w) >= 5}
+                if inc_quote and (inc_quote in exc_quote or bool(inc_tokens & exc_tokens)):
                     if inc.evidence_spans and exc.evidence_spans:
                         conflicts.append(
                             Conflict(

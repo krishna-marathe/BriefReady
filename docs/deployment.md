@@ -29,8 +29,8 @@ BriefReady consists of two services:
 ### Frontend (`frontend/.env.local` / build args)
 | Variable | Required | Default | Notes |
 |---|---|---|---|
-| `VITE_API_BASE_URL` | Yes | `http://127.0.0.1:8000` | Public HTTPS URL of the FastAPI backend |
-| `VITE_API_TIMEOUT_MS` | No | `30000` | Client request timeout |
+| `VITE_API_BASE_URL` | Yes | `http://127.0.0.1:8000` | Use `same-origin` in Docker (Nginx proxies `/api/` to `backend:8000`) |
+| `VITE_API_TIMEOUT_MS` | No | `35000` | Exceeds backend `30s` analysis deadline so `504` responses surface cleanly |
 
 ---
 

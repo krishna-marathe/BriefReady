@@ -4,6 +4,8 @@ Intentionally limited to high-precision explicit patterns.
 Never invents requirements from domain profile defaults.
 """
 
+import re
+
 from app.engines.ambiguity.detector import AmbiguityFinding
 from app.engines.ambiguity.taxonomy import AmbiguityCategory
 from app.engines.nlp.entities import PrecisionKind
@@ -17,6 +19,15 @@ from app.schemas.common import (
 )
 from app.schemas.requirement import CandidateRequirement
 from app.schemas.source import SourceDocument, SourceSegment
+
+
+_INJECTION_SEGMENT_RE = re.compile(
+    r"\b(?:ignore\s+(?:all\s+)?previous\s+instructions|"
+    r"disregard\s+(?:all\s+)?(?:previous|prior)\s+instructions|"
+    r"reveal\s+(?:your\s+)?system\s+prompt|"
+    r"mark\s+.{1,60}\s+as\s+confirmed)\b",
+    re.IGNORECASE,
+)
 
 
 def _find_segment_for_offset(
@@ -104,6 +115,8 @@ def extract_deterministic_candidates(
         if _is_inside_exclusion(sig.start_offset, sig.end_offset):
             continue
         seg = _find_segment_for_offset(source_doc.segments, sig.start_offset, sig.end_offset)
+        if seg is not None and _INJECTION_SEGMENT_RE.search(seg.text):
+            continue
         modality, condition = _infer_modality_for_segment(seg, signals)
         req_cat = (
             RequirementCategory.DELIVERABLE

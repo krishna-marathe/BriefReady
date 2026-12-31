@@ -81,8 +81,8 @@ Open `http://127.0.0.1:5173` (API docs at `http://127.0.0.1:8000/docs`).
 ```powershell
 docker compose up --build
 ```
-- Frontend: `http://127.0.0.1:8080`
-- Backend: `http://127.0.0.1:8000/api/v1/health`
+- Frontend: `http://127.0.0.1:3000` (proxies `/api/` internally to `backend:8000`)
+- Backend: `http://127.0.0.1:8001/api/v1/health` (override via `BACKEND_HOST_PORT` / `FRONTEND_HOST_PORT`)
 
 ### C. Stopping Services
 - **Native**: Press `Ctrl+C` in each terminal.
@@ -105,9 +105,10 @@ npm run build
 
 ---
 
-## Team & Context
+## Team, Context & Disclosures
 
 - **Team**: Dhurandhar
 - **Team Leader**: Krishna Marathe
 - **Event**: MeetAndHack Hackathon 2026–27
 - **Source Inputs**: [Problem_statement.txt](./Problem_statement.txt) and [BriefRead_Dhurandhar_Krishna_Marathe.pdf](./BriefRead_Dhurandhar_Krishna_Marathe.pdf)
+- **Disclosures**: Built using open-source frameworks (FastAPI, Pydantic, React, Vite, Tailwind CSS, Playwright) and AI coding assistance; hosted LLM inference is configurable via `LLM_PROVIDER` (no model weights trained).

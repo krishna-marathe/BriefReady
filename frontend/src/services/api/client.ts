@@ -1,12 +1,18 @@
 import type { APIErrorDetail, ErrorResponse } from "@/types/contracts";
 
 const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
-const DEFAULT_TIMEOUT_MS = 30000;
+const DEFAULT_TIMEOUT_MS = 35000;
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
-  if (typeof configured === "string" && configured.trim().length > 0) {
-    return configured.replace(/\/+$/, "");
+  if (typeof configured === "string") {
+    const trimmed = configured.trim();
+    if (trimmed === "same-origin") {
+      return "";
+    }
+    if (trimmed.length > 0) {
+      return trimmed.replace(/\/+$/, "");
+    }
   }
   return DEFAULT_API_BASE_URL;
 }

@@ -244,8 +244,15 @@ def test_frontend_typescript_contracts_match_openapi_schema() -> None:
 
 
 def test_evaluation_corpus_deterministic_gate() -> None:
-    """Verify synthetic evaluation corpus loads and deterministic invariants hold."""
+    """Verify 30-request synthetic evaluation corpus loads and deterministic invariants hold."""
+    from scripts.run_evaluation import run_deterministic_corpus_eval
+
     corpus_path = Path(__file__).resolve().parents[1] / "fixtures" / "evaluation_corpus.json"
     cases = json.loads(corpus_path.read_text(encoding="utf-8"))
-    assert len(cases) >= 6
-    assert any(c["held_out"] is True for c in cases)
+    assert len(cases) == 30
+    assert sum(1 for c in cases if c["held_out"] is True) >= 12
+
+    summary = run_deterministic_corpus_eval()
+    assert summary["total_cases"] == 30
+    assert summary["cases_passed"] == 30
+    assert summary["live_llm_evaluated"] is False
