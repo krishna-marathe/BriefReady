@@ -27,11 +27,13 @@ Aligned with the **MeetAndHack Hackathon 2026–27** schedule (all times IST):
 - Added Pytest, Vitest, Dockerfiles, `docker-compose.yml`, and `.github/workflows/ci.yml`.
 - **Exit Gate**: Human approval of Phase 1 before beginning Phase 2.
 
-### Phase 2: Intake, Deterministic NLP & Evidence Gate *(Round 2 — Day 1–2)*
-- Implement `intake/` (text validation, character-span segmenter, PII privacy warning scanner).
-- Implement `nlp/` (vague-term scanner, date/quantity extractor, exclusion marker detector).
-- Implement `validation/` (verbatim quote + character-span verifier, rule-enforced `Unclear` downgrade, fail-closed rejection).
-- Write comprehensive unit tests with edge-case fixtures (prompt injection strings, missing quotes, exclusions, quantities).
+### Phase 2: Intake, Deterministic NLP & Evidence Gate *(Implemented)*
+- Implemented `engines/intake/` (`validator.py`, `privacy.py`, `segmentation.py`, `preprocessing.py`) with immutable `raw_text`, exact Python code-point segment offsets, and non-leaking PII/secret warnings.
+- Implemented `engines/context/classifier.py` for explainable rule-based classification across the 8 YAML profiles + `general` fallback.
+- Implemented `engines/nlp/` (`patterns.py`, `entities.py`, `modality.py`, `scope.py`, `scanner.py`) and `engines/ambiguity/` (`taxonomy.py`, `detector.py`) with context-aware allowlists (`FastAPI` ≠ vague `fast`), upper-bound quantity preservation, condition preservation, and clause-level inclusion/exclusion.
+- Implemented `engines/extraction/deterministic.py` (conservative `CandidateRequirement` extraction) and `engines/evidence/` (`locator.py`, `validator.py`, `consistency.py`, `semantic.py`, `gate.py`) with fail-closed `accepted` / `requires_review` / `rejected` dispositions and honest `not_evaluated` semantic boundary for Phase 3.
+- Implemented stateless `services/deterministic_analysis.py` orchestrator; verified with 55 Pytest tests and bounded 20,000-char stress test.
+- **Exit Gate**: Human approval of Phase 2 before beginning Phase 3.
 
 ### Phase 3: LLM Adapter, Gap Engine & Brief Builder *(Round 2 — Day 2)*
 - Implement configurable `LLMProvider` adapter with strict untrusted-input delimiters, timeouts, and honest error mapping (`502`/`504`/`429`).

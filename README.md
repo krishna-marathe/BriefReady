@@ -5,7 +5,7 @@
 BriefReady turns one pasted natural-language client project request (from chat or email) into an editable project brief, a confirmed deliverables checklist, and a prioritised list of clarification questions—without presenting assumptions as facts.
 
 > [!NOTE]
-> **Current Status**: **Phase 1 (Project Foundation, Typed Data Contracts & Domain Profiles)** implemented. Core AI analysis, validation gate, and interactive brief workspace are scheduled for Phases 2–4. All metrics, benchmarks, and post-MVP capabilities described in `docs/` are planned targets unless explicitly marked otherwise.
+> **Current Status**: **Phase 2 (Intake Processing, Deterministic NLP, Evidence Validation & Hallucination Prevention)** implemented. Hosted LLM extraction, gap/question generation, and the interactive brief workspace are scheduled for Phases 3–4. All metrics, benchmarks, and post-MVP capabilities described in `docs/` are planned targets unless explicitly marked otherwise.
 
 ---
 

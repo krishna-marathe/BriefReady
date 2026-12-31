@@ -112,9 +112,9 @@ Meet_and_Hack/
 │   │   ├── core/                   # config.py, logging.py, exceptions.py, middleware.py
 │   │   ├── schemas/                # 16 Pydantic v2 contracts & Unicode offset helpers
 │   │   ├── profiles/               # bundled/*.yaml (8 profiles) + loader.py
-│   │   ├── engines/                # Empty Phase 2–5 module boundaries
+│   │   ├── engines/                # Phase 2 implemented: intake, context, nlp, ambiguity, extraction, evidence; Phase 3+ pending: gap_detection, brief_builder, questions
 │   │   ├── providers/              # base.py (LLMProvider abstract contract)
-│   │   ├── services/               # profile_service.py
+│   │   ├── services/               # profile_service.py, deterministic_analysis.py
 │   │   └── api/                    # router.py + v1/ (health.py, profiles.py)
 │   ├── tests/                      # Pytest unit & integration suites
 │   ├── Dockerfile

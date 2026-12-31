@@ -62,3 +62,17 @@ def test_oversized_request_rejected_with_standard_error() -> None:
         assert resp.status_code == 413
         body = resp.json()
         assert body["error"]["code"] == "PAYLOAD_TOO_LARGE"
+
+
+def test_oversized_body_without_content_length_rejected() -> None:
+    settings = Settings(
+        environment="test",
+        max_request_body_bytes=1024,
+        llm_provider=None,
+        llm_model=None,
+        llm_api_key=None,
+    )
+    with TestClient(create_app(settings)) as client:
+        resp = client.post("/api/v1/health", content=b"x" * 2048)
+        assert resp.status_code == 413
+        assert resp.json()["error"]["code"] == "PAYLOAD_TOO_LARGE"
