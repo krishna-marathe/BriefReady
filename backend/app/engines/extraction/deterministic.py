@@ -20,7 +20,6 @@ from app.schemas.common import (
 from app.schemas.requirement import CandidateRequirement
 from app.schemas.source import SourceDocument, SourceSegment
 
-
 _INJECTION_SEGMENT_RE = re.compile(
     r"\b(?:ignore\s+(?:all\s+)?previous\s+instructions|"
     r"disregard\s+(?:all\s+)?(?:previous|prior)\s+instructions|"
