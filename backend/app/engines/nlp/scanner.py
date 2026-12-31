@@ -124,9 +124,7 @@ def scan_nlp_signals(raw_text: str) -> list[NLPSignal]:
 
     for mod in detect_modality_signals(raw_text):
         cat = (
-            SignalCategory.CONDITION
-            if mod.condition_text is not None
-            else SignalCategory.MODALITY
+            SignalCategory.CONDITION if mod.condition_text is not None else SignalCategory.MODALITY
         )
         signals.append(
             NLPSignal(

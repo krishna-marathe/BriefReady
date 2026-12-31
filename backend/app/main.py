@@ -10,15 +10,39 @@ from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
-from app.core.middleware import RequestContextMiddleware
+from app.core.middleware import InMemoryRateLimiter, RequestContextMiddleware
+from app.providers.base import LLMProvider
+from app.providers.exceptions import ProviderNotConfiguredError
+from app.providers.factory import create_llm_provider
+from app.services.analysis_service import AnalysisService
 from app.services.profile_service import ProfileService
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Validate bundled domain profiles during startup."""
+    """Validate bundled domain profiles and wire stateless services during startup."""
     settings: Settings = app.state.settings
-    app.state.profile_service = ProfileService.from_directory(settings.resolved_profiles_dir)
+    profile_service = ProfileService.from_directory(settings.resolved_profiles_dir)
+    app.state.profile_service = profile_service
+
+    if not hasattr(app.state, "rate_limiter"):
+        app.state.rate_limiter = InMemoryRateLimiter(
+            max_requests=settings.analysis_rate_limit_per_minute,
+            window_seconds=60,
+        )
+
+    provider: LLMProvider | None = getattr(app.state, "llm_provider", None)
+    if provider is None:
+        try:
+            provider = create_llm_provider(settings)
+        except ProviderNotConfiguredError:
+            provider = None
+
+    app.state.analysis_service = AnalysisService(
+        settings=settings,
+        profile_service=profile_service,
+        provider=provider,
+    )
     yield
 
 

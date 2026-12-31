@@ -36,13 +36,22 @@ class Settings(BaseSettings):
 
     profiles_dir: str = "app/profiles/bundled"
 
-    # Optional future LLM provider configuration (not required in Phase 1)
+    # Hosted LLM provider configuration (optional for startup/health/profiles)
     llm_provider: str | None = None
     llm_model: str | None = None
     llm_api_key: SecretStr | None = None
+    llm_base_url: str | None = None
     llm_timeout_seconds: int = Field(default=25, ge=1, le=120)
+    llm_max_retries: int = Field(default=1, ge=0, le=5)
+    llm_max_output_tokens: int = Field(default=2048, ge=256, le=16384)
+    llm_max_concurrent_requests: int = Field(default=5, ge=1, le=50)
+    semantic_verification_enabled: bool = True
 
-    @field_validator("llm_provider", "llm_model", mode="before")
+    # Analysis API protection
+    analysis_rate_limit_per_minute: int = Field(default=20, ge=1, le=1000)
+    trusted_proxy_headers: bool = False
+
+    @field_validator("llm_provider", "llm_model", "llm_base_url", mode="before")
     @classmethod
     def _empty_str_to_none(cls, value: str | None) -> str | None:
         if isinstance(value, str) and not value.strip():

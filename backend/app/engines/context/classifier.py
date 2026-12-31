@@ -217,9 +217,7 @@ def classify_project_context(
     candidates.sort(
         key=lambda c: (
             -len(c.matched_signals),
-            specificity_order.index(c.profile_id)
-            if c.profile_id in specificity_order
-            else 99,
+            specificity_order.index(c.profile_id) if c.profile_id in specificity_order else 99,
         )
     )
 
@@ -229,9 +227,8 @@ def classify_project_context(
         alternatives and len(alternatives[0].matched_signals) == len(top.matched_signals)
     )
 
-    reason = (
-        f"Matched {len(top.matched_signals)} signal(s) for '{top.profile_id}': "
-        + ", ".join(top.matched_signals[:5])
+    reason = f"Matched {len(top.matched_signals)} signal(s) for '{top.profile_id}': " + ", ".join(
+        top.matched_signals[:5]
     )
     if is_ambiguous:
         reason += " (tied with alternative profile; manual confirmation recommended)."

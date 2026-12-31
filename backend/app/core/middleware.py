@@ -1,8 +1,10 @@
 """Security, correlation ID, request size, and rate-limiting boundary middleware."""
 
+import asyncio
 import logging
 import time
 import uuid
+from collections import deque
 from typing import Protocol
 
 from fastapi import Request, Response
@@ -24,10 +26,55 @@ class RateLimiter(Protocol):
 
 
 class NoOpRateLimiter:
-    """Phase 1 placeholder limiter; real enforcement is wired with POST /analyze in Phase 3."""
+    """No-op limiter for tests or disabled rate limiting."""
 
     async def check_allowed(self, client_key: str) -> bool:  # noqa: ARG002
         return True
+
+
+class InMemoryRateLimiter:
+    """Bounded in-process sliding-window rate limiter for single-instance deployment.
+
+    Note: Horizontally scaled deployments require a shared store (e.g. Redis) or API gateway.
+    """
+
+    def __init__(
+        self,
+        *,
+        max_requests: int = 20,
+        window_seconds: int = 60,
+        max_tracked_keys: int = 10000,
+    ) -> None:
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self.max_tracked_keys = max_tracked_keys
+        self._buckets: dict[str, deque[float]] = {}
+        self._lock = asyncio.Lock()
+
+    async def check_allowed(self, client_key: str) -> bool:
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        async with self._lock:
+            if client_key not in self._buckets and len(self._buckets) >= self.max_tracked_keys:
+                # Evict oldest key to keep memory strictly bounded
+                oldest_key = next(iter(self._buckets))
+                del self._buckets[oldest_key]
+            bucket = self._buckets.setdefault(client_key, deque())
+            while bucket and bucket[0] <= cutoff:
+                bucket.popleft()
+            if len(bucket) >= self.max_requests:
+                return False
+            bucket.append(now)
+            return True
+
+
+def resolve_client_ip(request: Request, *, trusted_proxy_headers: bool) -> str:
+    """Resolve client IP without trusting arbitrary X-Forwarded-For unless explicitly enabled."""
+    if trusted_proxy_headers:
+        forwarded = request.headers.get("X-Forwarded-For")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
@@ -80,8 +127,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             error=APIErrorDetail(
                 code="PAYLOAD_TOO_LARGE",
                 message=(
-                    f"Request body exceeds maximum allowed size of "
-                    f"{self.max_body_bytes} bytes."
+                    f"Request body exceeds maximum allowed size of {self.max_body_bytes} bytes."
                 ),
                 request_id=request_id,
                 retryable=False,

@@ -35,12 +35,12 @@ Aligned with the **MeetAndHack Hackathon 2026–27** schedule (all times IST):
 - Implemented stateless `services/deterministic_analysis.py` orchestrator; verified with 55 Pytest tests and bounded 20,000-char stress test.
 - **Exit Gate**: Human approval of Phase 2 before beginning Phase 3.
 
-### Phase 3: LLM Adapter, Gap Engine & Brief Builder *(Round 2 — Day 2)*
-- Implement configurable `LLMProvider` adapter with strict untrusted-input delimiters, timeouts, and honest error mapping (`502`/`504`/`429`).
-- Benchmark and select primary hosted LLM provider/model.
-- Implement `gaps/` (profile-driven missing decision detector + `P1`/`P2`/`P3` question prioritizer).
-- Implement `brief/` (confirmed-only brief assembler, `"To be confirmed"` enforcement, deliverables checklist, explainable readiness summary).
-- Wire `POST /api/v1/analyze` and test end-to-end with mocked and live LLM integration tests.
+### Phase 3: LLM Adapter, Gap Engine & Brief Builder *(Implemented)*
+- Implemented `HostedOpenAICompatibleProvider` (`httpx.AsyncClient` supporting OpenAI and Gemini OpenAI-compatible endpoints) + `factory.py` + typed provider exceptions (`502`/`503`/`504`/`429`).
+- Implemented versioned prompts in `app/prompts/` (`extraction.py`, `semantic_verification.py`, `gap_analysis.py`, `questions.py`).
+- Implemented `ai_extractor.py`, `reconciler.py`, batched `verify_semantic_batch`, `gap_detection/detector.py`, `questions/generator.py`, `brief_builder/builder.py`, `services/analysis_service.py`, `InMemoryRateLimiter`, and `POST /api/v1/analyze`.
+- Verified with mocked provider integration tests and synthetic evaluation corpus; **live hosted LLM inference remains pending authorization/credentials**.
+- **Exit Gate**: Human approval of Phase 3 before beginning Phase 4.
 
 ### Phase 4: Frontend Workspace & Round 2 MVP Integration *(Round 2 — Day 3)*
 - Build React + Tailwind + shadcn/ui workspace:

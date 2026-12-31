@@ -17,9 +17,7 @@ def load_profiles_from_dir(profiles_dir: Path) -> list[ProjectProfile]:
     if not profiles_dir.exists() or not profiles_dir.is_dir():
         raise ProfileLoadError(f"Profiles directory does not exist: {profiles_dir}")
 
-    yaml_files = sorted(
-        list(profiles_dir.glob("*.yaml")) + list(profiles_dir.glob("*.yml"))
-    )
+    yaml_files = sorted(list(profiles_dir.glob("*.yaml")) + list(profiles_dir.glob("*.yml")))
     if not yaml_files:
         raise ProfileLoadError(f"No YAML profile files found in: {profiles_dir}")
 
@@ -37,9 +35,7 @@ def load_profiles_from_dir(profiles_dir: Path) -> list[ProjectProfile]:
             ) from exc
 
         if not isinstance(parsed, dict):
-            raise ProfileLoadError(
-                f"Profile '{file_path.name}' must be a YAML mapping/object."
-            )
+            raise ProfileLoadError(f"Profile '{file_path.name}' must be a YAML mapping/object.")
 
         try:
             profile = ProjectProfile.model_validate(parsed)
@@ -60,9 +56,7 @@ def load_profiles_from_dir(profiles_dir: Path) -> list[ProjectProfile]:
         profiles.append(profile)
 
     if fallback_count != 1:
-        raise ProfileLoadError(
-            f"Exactly one fallback profile is required, found {fallback_count}."
-        )
+        raise ProfileLoadError(f"Exactly one fallback profile is required, found {fallback_count}.")
 
     # Sort deterministic order: non-fallback alphabetically by name, fallback last
     profiles.sort(key=lambda p: (p.is_fallback, p.name.lower()))

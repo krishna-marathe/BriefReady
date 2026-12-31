@@ -49,10 +49,7 @@ def locate_exact_evidence(
         return EvidenceLocationResult(
             found=False,
             reason_code="SOURCE_DOCUMENT_MISMATCH",
-            reason=(
-                f"Expected source_document_id '{source_doc.id}', "
-                f"got '{source_document_id}'."
-            ),
+            reason=(f"Expected source_document_id '{source_doc.id}', got '{source_document_id}'."),
         )
 
     if not proposed_quote or not proposed_quote.strip():

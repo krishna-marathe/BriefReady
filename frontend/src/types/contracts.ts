@@ -202,12 +202,16 @@ export interface ProjectBrief {
 export interface AnalysisRequest {
   raw_text: string;
   profile_id?: string | null;
+  acknowledge_hosted_processing?: boolean;
+  confirm_relevance?: boolean;
 }
 
 export interface ValidationAudit {
   candidates_extracted: number;
   candidates_rejected: number;
   candidates_downgraded: number;
+  duplicates_reconciled: number;
+  provider_calls: number;
   warnings: string[];
 }
 
@@ -229,10 +233,12 @@ export interface AnalysisResult {
   conflicts: Conflict[];
   missing_decisions: MissingDecision[];
   questions: ClarificationQuestion[];
+  secondary_questions: ClarificationQuestion[];
   deliverables_checklist: Deliverable[];
   brief: ProjectBrief;
   readiness: ReadinessAssessment;
   validation_audit: ValidationAudit;
+  processing_notice: string;
 }
 
 export interface ClarificationAnswer {

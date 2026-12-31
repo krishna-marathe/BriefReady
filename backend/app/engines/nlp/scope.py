@@ -18,7 +18,7 @@ class ScopeClauseSignal(BaseModel):
     needs_scope_review: bool = False
 
 
-_CLAUSE_SPLIT_RE = re.compile(r"(?:\bbut\b|\bhowever\b|[,;\n])", re.IGNORECASE)
+_CLAUSE_SPLIT_RE = re.compile(r"(?:\bbut\b|\bhowever\b|[.,;!\?\n])", re.IGNORECASE)
 
 _EXCLUSION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(

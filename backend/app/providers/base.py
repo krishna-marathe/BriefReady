@@ -32,6 +32,8 @@ class LLMProvider(ABC):
         response_schema: type[T],
         model_id: str | None = None,
         timeout_seconds: int = 25,
+        max_output_tokens: int = 2048,
+        max_retries: int = 1,
     ) -> T:
         """Generate a schema-validated structured response from an untrusted input payload."""
         raise NotImplementedError

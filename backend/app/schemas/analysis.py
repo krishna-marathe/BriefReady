@@ -16,18 +16,22 @@ from app.schemas.source import SourceDocument
 
 
 class AnalysisRequest(BaseModel):
-    """Request payload for POST /api/v1/analyze (implemented in Phase 3)."""
+    """Request payload for POST /api/v1/analyze."""
 
-    raw_text: str = Field(..., min_length=10, max_length=20000)
+    raw_text: str = Field(..., min_length=1, max_length=20000)
     profile_id: str | None = Field(default=None, min_length=1, max_length=64)
+    acknowledge_hosted_processing: bool = False
+    confirm_relevance: bool = False
 
 
 class ValidationAudit(BaseModel):
-    """Transparency metrics from the deterministic evidence validation gate."""
+    """Transparency metrics from the deterministic + semantic evidence validation gate."""
 
     candidates_extracted: int = Field(default=0, ge=0)
     candidates_rejected: int = Field(default=0, ge=0)
     candidates_downgraded: int = Field(default=0, ge=0)
+    duplicates_reconciled: int = Field(default=0, ge=0)
+    provider_calls: int = Field(default=0, ge=0)
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -53,10 +57,14 @@ class AnalysisResult(BaseModel):
     conflicts: list[Conflict] = Field(default_factory=list)
     missing_decisions: list[MissingDecision] = Field(default_factory=list)
     questions: list[ClarificationQuestion] = Field(default_factory=list)
+    secondary_questions: list[ClarificationQuestion] = Field(default_factory=list)
     deliverables_checklist: list[Deliverable] = Field(default_factory=list)
     brief: ProjectBrief
     readiness: ReadinessAssessment
     validation_audit: ValidationAudit = Field(default_factory=ValidationAudit)
+    processing_notice: str = Field(
+        default="Processed using deterministic validation and configured hosted AI."
+    )
 
 
 class ReviewState(BaseModel):

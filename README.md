@@ -5,7 +5,7 @@
 BriefReady turns one pasted natural-language client project request (from chat or email) into an editable project brief, a confirmed deliverables checklist, and a prioritised list of clarification questions—without presenting assumptions as facts.
 
 > [!NOTE]
-> **Current Status**: **Phase 2 (Intake Processing, Deterministic NLP, Evidence Validation & Hallucination Prevention)** implemented. Hosted LLM extraction, gap/question generation, and the interactive brief workspace are scheduled for Phases 3–4. All metrics, benchmarks, and post-MVP capabilities described in `docs/` are planned targets unless explicitly marked otherwise.
+> **Current Status**: **Phase 3 (Hosted LLM Integration, Semantic Verification, Gap Detection, Question Intelligence, Controlled Brief Builder & `POST /api/v1/analyze`)** implemented. Interactive frontend workspace & Round 3 features are scheduled for Phases 4–5. Live hosted LLM inference verification requires configuring `LLM_PROVIDER`, `LLM_MODEL`, and `LLM_API_KEY` in `backend/.env` (tested in CI via `httpx.MockTransport` and scripted mock providers).
 
 ---
 

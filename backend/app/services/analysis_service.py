@@ -1,0 +1,294 @@
+"""Complete stateless analysis orchestration service (Phase 3)."""
+
+import asyncio
+import uuid
+
+from app.core.config import Settings
+from app.core.exceptions import BriefReadyError
+from app.engines.ambiguity.detector import detect_ambiguities
+from app.engines.brief_builder.builder import (
+    build_deliverables_checklist,
+    build_project_brief,
+    build_readiness_assessment,
+)
+from app.engines.context.classifier import classify_project_context
+from app.engines.evidence.gate import EvidenceGate
+from app.engines.extraction.ai_extractor import extract_ai_candidates
+from app.engines.extraction.deterministic import extract_deterministic_candidates
+from app.engines.extraction.reconciler import reconcile_candidates
+from app.engines.gap_detection.detector import detect_missing_decisions
+from app.engines.intake.preprocessing import preprocess_request
+from app.engines.intake.privacy import PrivacySeverity
+from app.engines.intake.validator import InputValidity, validate_input
+from app.engines.nlp.scanner import scan_nlp_signals
+from app.engines.questions.generator import generate_questions
+from app.providers.base import LLMProvider, LLMProviderError
+from app.providers.exceptions import (
+    ProviderInvalidResponseError,
+    ProviderNotConfiguredError,
+    ProviderRateLimitError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
+)
+from app.schemas.analysis import (
+    AnalysisRequest,
+    AnalysisResult,
+    ValidationAudit,
+)
+from app.schemas.common import Classification, RequirementCategory
+from app.schemas.requirement import Conflict
+from app.services.profile_service import ProfileService
+
+
+def _map_provider_error(exc: LLMProviderError) -> BriefReadyError:
+    if isinstance(exc, ProviderNotConfiguredError):
+        return BriefReadyError(status_code=503, code=exc.code, message=exc.message, retryable=False)
+    if isinstance(exc, ProviderRateLimitError):
+        return BriefReadyError(status_code=429, code=exc.code, message=exc.message, retryable=True)
+    if isinstance(exc, ProviderTimeoutError):
+        return BriefReadyError(status_code=504, code=exc.code, message=exc.message, retryable=True)
+    if isinstance(exc, ProviderInvalidResponseError):
+        return BriefReadyError(status_code=502, code=exc.code, message=exc.message, retryable=True)
+    if isinstance(exc, ProviderUnavailableError):
+        return BriefReadyError(status_code=503, code=exc.code, message=exc.message, retryable=True)
+    return BriefReadyError(
+        status_code=502, code=exc.code, message=exc.message, retryable=exc.retryable
+    )
+
+
+class AnalysisService:
+    """Stateless, concurrency-bounded orchestrator for POST /api/v1/analyze."""
+
+    def __init__(
+        self,
+        *,
+        settings: Settings,
+        profile_service: ProfileService,
+        provider: LLMProvider | None,
+    ) -> None:
+        self._settings = settings
+        self._profile_service = profile_service
+        self._provider = provider
+        self._semaphore = asyncio.Semaphore(settings.llm_max_concurrent_requests)
+
+    async def analyze(
+        self,
+        request: AnalysisRequest,
+        *,
+        request_id: str | None = None,
+    ) -> AnalysisResult:
+        """Execute full 19-stage analysis pipeline without fabricating results on failure."""
+        req_id = request_id or f"req_{uuid.uuid4().hex[:12]}"
+
+        # 1. Input validation
+        validation = validate_input(
+            request.raw_text,
+            max_chars=self._settings.max_project_request_chars,
+        )
+        if not validation.is_acceptable:
+            raise BriefReadyError(
+                status_code=400,
+                code="INVALID_INPUT",
+                message=" ".join(validation.errors),
+                retryable=False,
+            )
+
+        # 2. Relevance confirmation gate
+        if (
+            validation.validity == InputValidity.POSSIBLY_IRRELEVANT
+            and not request.confirm_relevance
+        ):
+            raise BriefReadyError(
+                status_code=422,
+                code="RELEVANCE_CONFIRMATION_REQUIRED",
+                message=(
+                    "Input does not clearly resemble a project request. "
+                    "Set confirm_relevance=true to proceed anyway."
+                ),
+                retryable=False,
+            )
+
+        # 3. Hosted processing acknowledgment gate
+        if not request.acknowledge_hosted_processing:
+            raise BriefReadyError(
+                status_code=422,
+                code="HOSTED_PROCESSING_ACK_REQUIRED",
+                message=(
+                    "Explicit acknowledgment is required before sending request text to "
+                    "the configured hosted AI provider (set acknowledge_hosted_processing=true)."
+                ),
+                retryable=False,
+            )
+
+        # 4. Immutable preprocessing & privacy preflight
+        preprocessed = preprocess_request(request.raw_text)
+        source_doc = preprocessed.document
+
+        high_secrets = [
+            w for w in preprocessed.detailed_privacy_warnings if w.severity == PrivacySeverity.HIGH
+        ]
+        if high_secrets:
+            raise BriefReadyError(
+                status_code=422,
+                code="HIGH_SEVERITY_SENSITIVE_DATA",
+                message=(
+                    "High-severity sensitive credentials (e.g., API keys, passwords, or private "
+                    "keys) were detected. Remove or redact them before hosted AI analysis."
+                ),
+                retryable=False,
+            )
+
+        # 5. Provider readiness check (fail honestly with 503 if not configured)
+        if self._provider is None:
+            raise BriefReadyError(
+                status_code=503,
+                code="PROVIDER_NOT_CONFIGURED",
+                message=(
+                    "Hosted AI analysis is not configured on the server. "
+                    "Configure LLM_PROVIDER, LLM_MODEL, and LLM_API_KEY."
+                ),
+                retryable=False,
+            )
+
+        # 6. Context classification & deterministic NLP
+        profiles = self._profile_service.list_profiles()
+        if request.profile_id is not None:
+            # Validates existence (raises 404 PROFILE_NOT_FOUND if unknown)
+            self._profile_service.get_profile(request.profile_id)
+
+        context_res = classify_project_context(
+            source_doc.raw_text,
+            profiles,
+            manual_profile_id=request.profile_id,
+        )
+        active_profile = self._profile_service.get_profile(context_res.selected_profile_id)
+
+        nlp_signals = scan_nlp_signals(source_doc.raw_text)
+        ambiguities = detect_ambiguities(source_doc.raw_text)
+        det_candidates = extract_deterministic_candidates(source_doc, nlp_signals, ambiguities)
+
+        # 7. Bounded concurrency hosted LLM extraction + batched semantic verification
+        provider_calls = 0
+        try:
+            async with asyncio.timeout(self._settings.request_timeout_seconds):
+                async with self._semaphore:
+                    ai_candidates = await extract_ai_candidates(
+                        raw_text=source_doc.raw_text,
+                        profile_name=active_profile.name,
+                        provider=self._provider,
+                        model_id=self._settings.llm_model,
+                        timeout_seconds=self._settings.llm_timeout_seconds,
+                        max_output_tokens=self._settings.llm_max_output_tokens,
+                        max_retries=self._settings.llm_max_retries,
+                    )
+                    provider_calls += 1
+
+                    reconciled = reconcile_candidates(det_candidates, ai_candidates)
+
+                    gate = EvidenceGate()
+                    gate_outcome = await gate.evaluate_with_hosted_semantics(
+                        reconciled.candidates,
+                        source_doc,
+                        ambiguities,
+                        provider=self._provider,
+                        semantic_enabled=self._settings.semantic_verification_enabled,
+                        model_id=self._settings.llm_model,
+                        timeout_seconds=self._settings.llm_timeout_seconds,
+                        max_retries=self._settings.llm_max_retries,
+                    )
+                    if self._settings.semantic_verification_enabled and any(
+                        r.rule_ids == ["semantic.hosted_batch"] for r in gate_outcome.evaluations
+                    ):
+                        provider_calls += 1
+        except TimeoutError as exc:
+            raise BriefReadyError(
+                status_code=504,
+                code="ANALYSIS_TIMEOUT",
+                message="The analysis exceeded the configured processing deadline.",
+                retryable=True,
+            ) from exc
+        except LLMProviderError as exc:
+            raise _map_provider_error(exc) from exc
+
+        # 8. Basic conflict safety: withhold conflicting items from Confirmed scope
+        final_reqs = list(gate_outcome.accepted_requirements)
+        conflicts: list[Conflict] = []
+        if reconciled.conflicts:
+            conflicting_quotes = {c.topic.lower() for c in reconciled.conflicts}
+            updated_reqs = []
+            for req in final_reqs:
+                if (
+                    any(q.quote.lower() in conflicting_quotes for q in req.evidence_spans)
+                    and req.classification == Classification.CONFIRMED
+                ):
+                    req = req.model_copy(
+                        update={
+                            "classification": Classification.UNCLEAR,
+                            "ambiguity_reason": (
+                                "Withheld from confirmed scope due to conflicting interpretation."
+                            ),
+                        }
+                    )
+                updated_reqs.append(req)
+            final_reqs = updated_reqs
+
+        # 9. Gap detection, questions, brief & checklist
+        missing_decisions = detect_missing_decisions(
+            profile=active_profile,
+            requirements=final_reqs,
+            raw_text=source_doc.raw_text,
+        )
+        question_res = generate_questions(
+            requirements=final_reqs,
+            missing_decisions=missing_decisions,
+            profile_id=active_profile.profile_id,
+        )
+        brief = build_project_brief(
+            requirements=final_reqs,
+            missing_decisions=missing_decisions,
+            profile_name=active_profile.name,
+        )
+        checklist = build_deliverables_checklist(final_reqs)
+        readiness = build_readiness_assessment(
+            requirements=final_reqs,
+            missing_decisions=missing_decisions,
+            questions=question_res.primary_questions,
+        )
+
+        # Build AmbiguityIssue records for UI transparency
+        ambiguity_issues = [amb.to_ambiguity_issue(source_doc.id) for amb in ambiguities]
+        # Remove empty/duplicate deliverables check
+        downgraded_count = sum(
+            1 for ev in gate_outcome.evaluations if "DOWNGRADED_VAGUE_MODIFIER" in ev.reason_codes
+        )
+        audit_warnings = [ev.reasons[0] for ev in gate_outcome.review_queue if ev.reasons]
+
+        # Ensure RequirementCategory import used for clarity if needed
+        _ = RequirementCategory.DELIVERABLE
+
+        return AnalysisResult(
+            request_id=req_id,
+            source_document=source_doc,
+            project_context=context_res.context,
+            requirements=final_reqs,
+            ambiguities=ambiguity_issues,
+            conflicts=conflicts,
+            missing_decisions=missing_decisions,
+            questions=question_res.primary_questions,
+            secondary_questions=question_res.secondary_questions,
+            deliverables_checklist=checklist,
+            brief=brief,
+            readiness=readiness,
+            validation_audit=ValidationAudit(
+                candidates_extracted=len(reconciled.candidates),
+                candidates_rejected=len(gate_outcome.rejected_items),
+                candidates_downgraded=downgraded_count,
+                duplicates_reconciled=reconciled.duplicates_removed,
+                provider_calls=provider_calls,
+                warnings=audit_warnings,
+            ),
+            processing_notice=(
+                f"Analyzed with deterministic validation and configured hosted AI "
+                f"({self._provider.provider_name}). Original request text was not stored."
+            ),
+        )

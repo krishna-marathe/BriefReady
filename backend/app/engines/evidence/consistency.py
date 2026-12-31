@@ -88,9 +88,7 @@ def check_candidate_consistency(
     claim_dates = [
         e for e in extract_entities(candidate.statement) if e.entity_type == "date_deadline"
     ]
-    src_dates = [
-        e for e in extract_entities(combined_context) if e.entity_type == "date_deadline"
-    ]
+    src_dates = [e for e in extract_entities(combined_context) if e.entity_type == "date_deadline"]
     src_date_phrases = {d.phrase.lower() for d in src_dates}
     for cd in claim_dates:
         if cd.phrase.lower() not in src_date_phrases:
@@ -137,16 +135,14 @@ def check_candidate_consistency(
     # 5. Reversed responsibility assignment
     low_ctx = combined_context.lower()
     if (
-        ("client will" in low_ctx or "by the client" in low_ctx or "client must" in low_ctx)
-        and candidate.owner == OwnerRole.BUILDER
-    ):
+        "client will" in low_ctx or "by the client" in low_ctx or "client must" in low_ctx
+    ) and candidate.owner == OwnerRole.BUILDER:
         codes.append("REVERSED_RESPONSIBILITY")
         reasons.append("Source assigns responsibility to client, but candidate assigns builder.")
         rules.append("consistency.responsibility")
     elif (
-        ("developer will" in low_ctx or "developer must" in low_ctx or "builder will" in low_ctx)
-        and candidate.owner == OwnerRole.CLIENT
-    ):
+        "developer will" in low_ctx or "developer must" in low_ctx or "builder will" in low_ctx
+    ) and candidate.owner == OwnerRole.CLIENT:
         codes.append("REVERSED_RESPONSIBILITY")
         reasons.append("Source assigns responsibility to builder, but candidate assigns client.")
         rules.append("consistency.responsibility")

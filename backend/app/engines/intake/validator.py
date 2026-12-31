@@ -161,9 +161,7 @@ def validate_input(
         return InputValidationResult(
             is_acceptable=True,
             validity=InputValidity.VALID_INCOMPLETE,
-            warnings=[
-                "The request is very brief; many key project decisions are likely missing."
-            ],
+            warnings=["The request is very brief; many key project decisions are likely missing."],
             char_count=len(raw_text),
             word_count=word_count,
         )
