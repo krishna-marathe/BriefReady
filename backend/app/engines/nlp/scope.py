@@ -18,7 +18,12 @@ class ScopeClauseSignal(BaseModel):
     needs_scope_review: bool = False
 
 
-_CLAUSE_SPLIT_RE = re.compile(r"(?:\bbut\b|\bhowever\b|[.,;!\?\n])", re.IGNORECASE)
+# Split clauses on 'but', 'however', semicolons, newlines, commas not inside numbers,
+# or sentence-ending punctuation followed by whitespace/end.
+_CLAUSE_SPLIT_RE = re.compile(
+    r"(?:\bbut\b|\bhowever\b|[;!\?\n]|(?<!\d),(?!\d)|\.(?=\s|$))",
+    re.IGNORECASE,
+)
 
 _EXCLUSION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(
@@ -35,7 +40,7 @@ _EXCLUSION_PATTERNS: list[re.Pattern[str]] = [
 
 _INCLUSION_PATTERN = re.compile(
     r"\b(?:include|including|with|add|must\s+have|needs?\s+(?:a|an)?)\s+"
-    r"(?P<target>[A-Za-z0-9][A-Za-z0-9\s/-]{1,60})$",
+    r"(?P<target>[A-Za-z0-9][A-Za-z0-9$.,\s/-]{1,60})$",
     re.IGNORECASE,
 )
 

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "@/app/routes";
 import { usePlatformStore } from "@/stores/usePlatformStore";
 
-describe("BriefReady Frontend Foundation", () => {
+describe("BriefReady Landing & Navigation", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     usePlatformStore.setState({
@@ -15,7 +15,7 @@ describe("BriefReady Frontend Foundation", () => {
     });
   });
 
-  it("renders loading state, then health and domain profiles from backend", async () => {
+  it("renders landing page, loading state, then live health and domain profiles", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.endsWith("/api/v1/health")) {
@@ -38,16 +38,8 @@ describe("BriefReady Frontend Foundation", () => {
                 description: "Marketing or booking websites.",
                 is_fallback: false,
                 relevant_categories: ["deliverable"],
-                decision_fields: [
-                  {
-                    key: "required_pages",
-                    label: "Required pages",
-                    description: "Pages needed",
-                    priority: "P1",
-                    applicable_by_default: true,
-                  },
-                ],
-                default_question_priorities: { required_pages: "P1" },
+                decision_fields: [],
+                default_question_priorities: {},
                 relevance_conditions: [],
                 contextual_rules: [],
               },
@@ -63,16 +55,14 @@ describe("BriefReady Frontend Foundation", () => {
     render(<RouterProvider router={router} />);
 
     expect(screen.getByText(/Checking backend availability/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Start a project review/i })).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText("BriefReady API")).toBeInTheDocument();
-      expect(screen.getByText("Website")).toBeInTheDocument();
+      expect(screen.getByText(/BriefReady API v0\.1\.0/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 domain profiles loaded: Website/i)).toBeInTheDocument();
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(screen.getByText("Confirmed")).toBeInTheDocument();
-    expect(screen.getByText("Unclear")).toBeInTheDocument();
-    expect(screen.getByText("Missing")).toBeInTheDocument();
   });
 
   it("handles API connection errors gracefully", async () => {
@@ -87,24 +77,21 @@ describe("BriefReady Frontend Foundation", () => {
     });
   });
 
-  it("navigates to workspace foundation and 404 routes", async () => {
+  it("navigates to help, privacy, workspace, and 404 routes", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ status: "ok", app_name: "BriefReady API", app_version: "0.1.0" }), {
-        status: 200,
-      }),
+      new Response(JSON.stringify({ profiles: [] }), { status: 200 }),
     );
 
-    const workspaceRouter = createMemoryRouter(appRoutes, {
-      initialEntries: ["/workspace"],
-    });
-    const { unmount } = render(<RouterProvider router={workspaceRouter} />);
-    expect(screen.getByText(/Analysis Workspace \(Coming in Phases 2–4\)/i)).toBeInTheDocument();
-    unmount();
-
-    const notFoundRouter = createMemoryRouter(appRoutes, {
-      initialEntries: ["/does-not-exist"],
-    });
-    render(<RouterProvider router={notFoundRouter} />);
-    expect(screen.getByText(/404 — Page Not Found/i)).toBeInTheDocument();
+    for (const [path, text] of [
+      ["/help", /How to Use BriefReady/i],
+      ["/privacy", /Privacy & Data Handling/i],
+      ["/workspace", /Project Brief Review Workspace/i],
+      ["/missing-route", /404 — Page Not Found/i],
+    ] as const) {
+      const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+      const { unmount } = render(<RouterProvider router={router} />);
+      expect(screen.getByText(text)).toBeInTheDocument();
+      unmount();
+    }
   });
 });

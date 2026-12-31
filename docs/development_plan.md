@@ -42,16 +42,14 @@ Aligned with the **MeetAndHack Hackathon 2026–27** schedule (all times IST):
 - Verified with mocked provider integration tests and synthetic evaluation corpus; **live hosted LLM inference remains pending authorization/credentials**.
 - **Exit Gate**: Human approval of Phase 3 before beginning Phase 4.
 
-### Phase 4: Frontend Workspace & Round 2 MVP Integration *(Round 2 — Day 3)*
-- Build React + Tailwind + shadcn/ui workspace:
-  - Request intake panel with sample presets and privacy warning banner.
-  - Immutable Original Request panel.
-  - Classified Requirements & Missing Decisions panel (`Confirmed` / `Unclear` / `Missing` badges + exact quotes).
-  - Editable Project Brief & Deliverables Checklist (`"To be confirmed"` highlighting, inline edits, manual additions).
-  - Prioritised Client Questions panel with one-click copy.
-  - Optional `localStorage` draft persistence.
-- Run Vitest component tests and Playwright E2E smoke tests.
-- Containerize (`Dockerfile` + `docker-compose.yml`) and deploy Round 2 live demo.
+### Phase 4: Frontend Workspace & Round 2 MVP Integration *(Implemented)*
+- Built complete responsive React + TypeScript + Tailwind UI:
+  - Landing page (`HomePage.tsx`), Help (`HelpPage.tsx`), Privacy (`PrivacyPage.tsx`), and full `WorkspacePage.tsx`.
+  - Intake panel with paste, char counter, 8-profile selector from `GET /api/v1/profiles`, sample library, and explicit hosted-processing acknowledgment.
+  - Real `POST /api/v1/analyze` integration with `AbortController` cancellation, stale-response protection, and honest `400`/`413`/`422`/`429`/`502`/`503`/`504` error handling.
+  - Immutable `OriginalSourcePanel`, filterable `RequirementsReviewPanel`, inline `BriefEditorPanel` (`User Edited` provenance + `"To be confirmed"`), `ChecklistPanel`, `QuestionsPanel`, `DraftsDrawer` (`localStorage` opt-in), and copy/Markdown/print export.
+- Added Vitest component/integration tests and Playwright E2E tests (desktop 1440px & mobile 360px), plus `docs/deployment.md`.
+- **Exit Gate**: Human approval of Phase 4 before beginning Phase 5 (Round 3 improvements).
 
 ### Phase 5: Round 3 Advanced Improvements & Hardening *(Round 3 — 5–8 Jan 2027)*
 - **Improvement 1**: Clickable source evidence highlighting (click item → scroll & highlight `start_char..end_char` in Original Request).

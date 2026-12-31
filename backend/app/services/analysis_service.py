@@ -35,7 +35,7 @@ from app.schemas.analysis import (
     AnalysisResult,
     ValidationAudit,
 )
-from app.schemas.common import Classification, RequirementCategory
+from app.schemas.common import Classification, RequirementCategory, ScopeDirection
 from app.schemas.requirement import Conflict
 from app.services.profile_service import ProfileService
 
@@ -213,6 +213,124 @@ class AnalysisService:
         # 8. Basic conflict safety: withhold conflicting items from Confirmed scope
         final_reqs = list(gate_outcome.accepted_requirements)
         conflicts: list[Conflict] = []
+
+        # Detect cross-sentence deadline conflicts (multiple distinct exact deadlines)
+        exact_deadlines = [
+            r
+            for r in final_reqs
+            if r.category == RequirementCategory.DEADLINE
+            and r.classification == Classification.CONFIRMED
+        ]
+        if len({r.statement.lower() for r in exact_deadlines}) > 1:
+            dl_ids = [r.id for r in exact_deadlines]
+            dl_spans = [sp for r in exact_deadlines for sp in r.evidence_spans]
+            if len(dl_ids) >= 2 and len(dl_spans) >= 2:
+                conflicts.append(
+                    Conflict(
+                        id=f"conf_{len(conflicts) + 1:03d}",
+                        summary="Conflicting deadlines detected",
+                        explanation=(
+                            "Multiple different deadlines were stated across the request; "
+                            "withheld from confirmed scope pending clarification."
+                        ),
+                        related_requirement_ids=dl_ids,
+                        evidence_spans=dl_spans,
+                    )
+                )
+            final_reqs = [
+                r.model_copy(
+                    update={
+                        "classification": Classification.UNCLEAR,
+                        "ambiguity_reason": "Conflicting deadlines stated in request.",
+                    }
+                )
+                if r.id in dl_ids
+                else r
+                for r in final_reqs
+            ]
+
+        # Detect cross-sentence inclusion vs exclusion conflict on same feature keyword
+        exclusions = [
+            r for r in final_reqs if r.scope_direction == ScopeDirection.EXCLUSION
+        ]
+        inclusions = [
+            r
+            for r in final_reqs
+            if r.scope_direction == ScopeDirection.INCLUSION
+            and r.category in {RequirementCategory.FEATURE, RequirementCategory.DELIVERABLE}
+        ]
+        for inc in inclusions:
+            inc_quote = (
+                inc.evidence_spans[0].quote if inc.evidence_spans else inc.statement
+            ).lower()
+            for exc in exclusions:
+                exc_quote = (
+                    exc.evidence_spans[0].quote if exc.evidence_spans else exc.statement
+                ).lower()
+                if inc_quote and inc_quote in exc_quote:
+                    if inc.evidence_spans and exc.evidence_spans:
+                        conflicts.append(
+                            Conflict(
+                                id=f"conf_{len(conflicts) + 1:03d}",
+                                summary=f"Conflicting inclusion and exclusion for '{inc_quote}'",
+                                explanation=(
+                                    "Request appears to both include and exclude the same "
+                                    "capability; withheld from confirmed scope."
+                                ),
+                                related_requirement_ids=[inc.id, exc.id],
+                                evidence_spans=[inc.evidence_spans[0], exc.evidence_spans[0]],
+                            )
+                        )
+                    final_reqs = [
+                        r.model_copy(
+                            update={
+                                "classification": Classification.UNCLEAR,
+                                "ambiguity_reason": (
+                                    "Conflicting inclusion and exclusion statements in request."
+                                ),
+                            }
+                        )
+                        if r.id in {inc.id, exc.id}
+                        else r
+                        for r in final_reqs
+                    ]
+
+        # Also surface inclusion/exclusion conflicts held in review_queue due to repeated quotes
+        for rev in gate_outcome.review_queue:
+            if not rev.validated_evidence:
+                continue
+            rev_quote = rev.validated_evidence[0].quote.lower()
+            for exc in exclusions:
+                exc_quote = (
+                    exc.evidence_spans[0].quote if exc.evidence_spans else exc.statement
+                ).lower()
+                if rev_quote and rev_quote in exc_quote and exc.evidence_spans:
+                    conflicts.append(
+                        Conflict(
+                            id=f"conf_{len(conflicts) + 1:03d}",
+                            summary=f"Conflicting inclusion and exclusion for '{rev_quote}'",
+                            explanation=(
+                                "Request appears to both include and exclude the same "
+                                "capability; withheld from confirmed scope."
+                            ),
+                            related_requirement_ids=[rev.candidate_id, exc.id],
+                            evidence_spans=[rev.validated_evidence[-1], exc.evidence_spans[0]],
+                        )
+                    )
+                    final_reqs = [
+                        r.model_copy(
+                            update={
+                                "classification": Classification.UNCLEAR,
+                                "ambiguity_reason": (
+                                    "Conflicting inclusion and exclusion statements in request."
+                                ),
+                            }
+                        )
+                        if r.id == exc.id
+                        else r
+                        for r in final_reqs
+                    ]
+
         if reconciled.conflicts:
             conflicting_quotes = {c.topic.lower() for c in reconciled.conflicts}
             updated_reqs = []

@@ -1,5 +1,15 @@
 import { useEffect } from "react";
-import { Activity, AlertTriangle, Layers, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardList,
+  FileSearch,
+  Lock,
+  MessageSquareMore,
+  ShieldCheck,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -16,55 +26,142 @@ export function HomePage() {
   }, [loadPlatformStatus]);
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="space-y-2 max-w-2xl">
+    <div className="space-y-10">
+      {/* Hero */}
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl space-y-4">
             <div className="inline-flex items-center gap-2 rounded-full border border-brand-100 bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              Phase 1: Foundation, Contracts & Domain Profiles
+              No account required · Standalone review
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Evidence-Grounded Project Brief Review
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+              Turn vague client requests into evidence-grounded project briefs.
             </h1>
-            <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-              BriefReady turns one pasted client request into an editable project brief, a confirmed
-              deliverables checklist, and prioritised clarification questions—without presenting
-              assumptions as facts.
+            <p className="text-base leading-relaxed text-slate-600">
+              Paste one informal chat or email request. BriefReady separates{" "}
+              <strong className="font-semibold text-slate-800">Confirmed</strong> requirements from{" "}
+              <strong className="font-semibold text-slate-800">Unclear</strong> wording and{" "}
+              <strong className="font-semibold text-slate-800">Missing</strong> decisions—quoting
+              the original request and marking unresolved fields as{" "}
+              <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">To be confirmed</code>.
             </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link to="/workspace">
+                <Button size="lg">
+                  Start a project review
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </Link>
+              <Link to="/help">
+                <Button variant="outline" size="lg">
+                  How classification works
+                </Button>
+              </Link>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              onClick={() => void loadPlatformStatus()}
-              disabled={isLoading}
-            >
-              <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} aria-hidden="true" />
-              Refresh Status
-            </Button>
-            <Link to="/workspace">
-              <Button>Open Workspace</Button>
-            </Link>
-          </div>
-        </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 text-xs text-slate-600">
-          <span className="font-medium text-slate-700">Evidence Status System:</span>
-          <StatusBadge status="confirmed" />
-          <StatusBadge status="unclear" />
-          <StatusBadge status="missing" />
+          <div className="w-full max-w-md rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Illustrative Example (Static Preview)
+            </p>
+            <p className="mt-2 rounded border border-slate-200 bg-white p-3 italic text-slate-700">
+              &ldquo;Build a modern website with booking functionality. Need it ASAP.&rdquo;
+            </p>
+            <ul className="mt-3 space-y-2 text-xs text-slate-700">
+              <li className="flex items-center justify-between gap-2">
+                <span>Website &amp; booking requested</span>
+                <StatusBadge status="confirmed" />
+              </li>
+              <li className="flex items-center justify-between gap-2">
+                <span>&ldquo;Modern&rdquo; design &amp; &ldquo;ASAP&rdquo; deadline</span>
+                <StatusBadge status="unclear" />
+              </li>
+              <li className="flex items-center justify-between gap-2">
+                <span>Page count, content ownership, acceptance criteria</span>
+                <StatusBadge status="missing" />
+              </li>
+            </ul>
+          </div>
         </div>
       </section>
 
-      <section aria-labelledby="backend-status-heading" className="grid gap-6 md:grid-cols-2">
+      {/* How it works */}
+      <section aria-labelledby="how-it-works-heading" className="space-y-4">
+        <h2 id="how-it-works-heading" className="text-xl font-semibold text-slate-900">
+          How BriefReady Works
+        </h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <FileSearch className="h-5 w-5 text-brand-600" aria-hidden="true" />
+              <CardTitle className="pt-1">1. Paste &amp; Validate Evidence</CardTitle>
+              <CardDescription>
+                Original client wording is preserved verbatim. Every Confirmed or Unclear item must
+                cite an exact source quotation.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <ClipboardList className="h-5 w-5 text-brand-600" aria-hidden="true" />
+              <CardTitle className="pt-1">2. Review Brief &amp; Checklist</CardTitle>
+              <CardDescription>
+                Confirmed requirements populate an editable brief and deliverables checklist.
+                Unresolved details stay marked &ldquo;To be confirmed&rdquo;.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+          <Card>
+            <CardHeader>
+              <MessageSquareMore className="h-5 w-5 text-brand-600" aria-hidden="true" />
+              <CardTitle className="pt-1">3. Copy Prioritised Questions</CardTitle>
+              <CardDescription>
+                Focus client follow-ups on P1/P2/P3 open decisions before committing to scope, cost,
+                or delivery dates.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
+      </section>
+
+      {/* Privacy & Backend Status */}
+      <section className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle id="backend-status-heading" className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2">
+              <Lock className="h-4 w-4 text-brand-600" aria-hidden="true" />
+              Privacy &amp; Human Review
+            </CardTitle>
+            <CardDescription>Transparent AI boundaries by design</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm text-slate-600">
+            <p>
+              BriefReady checks pasted text for potential credentials before sending it to the
+              configured hosted AI provider and requires explicit acknowledgment first.
+            </p>
+            <p>
+              No server-side request history is stored by default. Final scope approval always
+              remains a human decision.{" "}
+              <Link to="/privacy" className="font-medium text-brand-700 underline">
+                Read privacy details
+              </Link>
+              .
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-brand-600" aria-hidden="true" />
               Backend Connectivity
             </CardTitle>
             <CardDescription>
-              Live status from <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">GET /api/v1/health</code>
+              Live status from{" "}
+              <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">GET /api/v1/health</code>{" "}
+              &amp;{" "}
+              <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">GET /api/v1/profiles</code>
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -86,84 +183,21 @@ export function HomePage() {
               </div>
             )}
             {!isLoading && !error && health && (
-              <dl className="grid grid-cols-3 gap-3 text-sm">
-                <div className="rounded-md bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">Status</dt>
-                  <dd className="mt-1 font-semibold text-emerald-700 uppercase">{health.status}</dd>
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-sm text-emerald-700 font-medium">
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {health.app_name} v{health.app_version} ({health.status.toUpperCase()})
+                  </span>
                 </div>
-                <div className="rounded-md bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">Service</dt>
-                  <dd className="mt-1 font-medium text-slate-900">{health.app_name}</dd>
-                </div>
-                <div className="rounded-md bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">Version</dt>
-                  <dd className="mt-1 font-medium text-slate-900">{health.app_version}</dd>
-                </div>
-              </dl>
+                <p className="text-xs text-slate-600">
+                  {profiles.length} domain profiles loaded:{" "}
+                  {profiles.map((p) => p.name).join(", ")}.
+                </p>
+              </div>
             )}
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Layers className="h-4 w-4 text-brand-600" aria-hidden="true" />
-              Development State
-            </CardTitle>
-            <CardDescription>Honest phase boundary & scope notice</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm text-slate-600">
-            <p>
-              <strong>Active Phase:</strong> Phase 1 (Project Foundation, Typed Contracts & Domain
-              Profiles).
-            </p>
-            <p>
-              AI requirement extraction, deterministic evidence validation, gap detection, and
-              editable brief generation are scheduled for <strong>Phases 2–4</strong>.
-            </p>
-          </CardContent>
-        </Card>
-      </section>
-
-      <section aria-labelledby="profiles-heading" className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 id="profiles-heading" className="text-lg font-semibold text-slate-900">
-              Supported Domain Profiles ({profiles.length})
-            </h2>
-            <p className="text-sm text-slate-600">
-              Loaded from <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">GET /api/v1/profiles</code>.
-              Profiles guide gap detection and questions—never assumed as client facts.
-            </p>
-          </div>
-        </div>
-
-        {isLoading && (
-          <p className="text-sm text-slate-600">Loading domain profiles...</p>
-        )}
-
-        {!isLoading && !error && profiles.length > 0 && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {profiles.map((profile) => (
-              <Card key={profile.profile_id} className="flex flex-col justify-between">
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-sm">{profile.name}</CardTitle>
-                    {profile.is_fallback && (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                        Fallback
-                      </span>
-                    )}
-                  </div>
-                  <CardDescription className="text-xs">{profile.description}</CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0 text-xs text-slate-500">
-                  {profile.decision_fields.length} decision fields
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
       </section>
     </div>
   );

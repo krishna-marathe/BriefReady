@@ -1,7 +1,7 @@
 import type { APIErrorDetail, ErrorResponse } from "@/types/contracts";
 
 const DEFAULT_API_BASE_URL = "http://127.0.0.1:8000";
-const DEFAULT_TIMEOUT_MS = 10000;
+const DEFAULT_TIMEOUT_MS = 30000;
 
 export function getApiBaseUrl(): string {
   const configured = import.meta.env.VITE_API_BASE_URL;
@@ -56,7 +56,12 @@ function isErrorResponse(value: unknown): value is ErrorResponse {
   );
 }
 
-export async function apiGet<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function apiRequest<T>(
+  method: "GET" | "POST",
+  path: string,
+  body?: unknown,
+  options: RequestOptions = {},
+): Promise<T> {
   const baseUrl = getApiBaseUrl();
   const timeoutMs = options.timeoutMs ?? getApiTimeoutMs();
 
@@ -67,11 +72,17 @@ export async function apiGet<T>(path: string, options: RequestOptions = {}): Pro
   options.signal?.addEventListener("abort", forwardAbort, { once: true });
 
   try {
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+    };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+
     const response = await fetch(`${baseUrl}${path}`, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
 
@@ -124,4 +135,16 @@ export async function apiGet<T>(path: string, options: RequestOptions = {}): Pro
     globalThis.clearTimeout(timeoutId);
     options.signal?.removeEventListener("abort", forwardAbort);
   }
+}
+
+export async function apiGet<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return apiRequest<T>("GET", path, undefined, options);
+}
+
+export async function apiPost<TReq, TRes>(
+  path: string,
+  body: TReq,
+  options: RequestOptions = {},
+): Promise<TRes> {
+  return apiRequest<TRes>("POST", path, body, options);
 }

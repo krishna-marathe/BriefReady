@@ -1,37 +1,159 @@
-import { Link } from "react-router-dom";
-import { ArrowLeft, Construction } from "lucide-react";
+import { useEffect, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AnalysisLoadingAndError } from "@/features/analysis/AnalysisLoadingAndError";
+import { BriefEditorPanel } from "@/features/brief/BriefEditorPanel";
+import { ChecklistPanel } from "@/features/checklist/ChecklistPanel";
+import { DraftsDrawer } from "@/features/drafts/DraftsDrawer";
+import { OriginalSourcePanel } from "@/features/evidence/OriginalSourcePanel";
+import { IntakePanel } from "@/features/intake/IntakePanel";
+import { QuestionsPanel } from "@/features/questions/QuestionsPanel";
+import { RequirementsReviewPanel } from "@/features/requirements/RequirementsReviewPanel";
+import { usePlatformStore } from "@/stores/usePlatformStore";
+import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
+
+type OutputTab = "brief" | "checklist" | "questions";
 
 export function WorkspacePage() {
+  const { profiles, loadPlatformStatus } = usePlatformStore();
+  const { analysisResult, resetWorkspace } = useWorkspaceStore();
+  const [activeTab, setActiveTab] = useState<OutputTab>("brief");
+
+  useEffect(() => {
+    if (profiles.length === 0) {
+      const controller = new AbortController();
+      void loadPlatformStatus(controller.signal);
+      return () => controller.abort();
+    }
+    return undefined;
+  }, [profiles.length, loadPlatformStatus]);
+
   return (
-    <div className="mx-auto max-w-2xl py-6">
-      <Card>
-        <CardHeader>
-          <div className="mb-2 inline-flex w-fit items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 border border-amber-200">
-            <Construction className="h-3.5 w-3.5" aria-hidden="true" />
-            Phase 1 Foundation Shell
-          </div>
-          <CardTitle>Analysis Workspace (Coming in Phases 2–4)</CardTitle>
-          <CardDescription>
-            The interactive request intake, evidence review, editable brief, and clarification
-            questions workspace is intentionally not mocked in Phase 1.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 text-sm text-slate-600">
-          <p>
-            In Phases 2–4, this workspace will connect to <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">POST /api/v1/analyze</code> to
-            extract requirements, verify verbatim source quotes, flag vague wording, and assemble
-            an editable brief using confirmed facts only.
+    <div className="space-y-6">
+      {/* Top workspace header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Project Brief Review Workspace
+          </h1>
+          <p className="text-sm text-slate-600">
+            {analysisResult
+              ? `Detected type: ${analysisResult.project_context.profile_name} · ${analysisResult.readiness.level}`
+              : "Paste a client request to extract verified requirements, gaps, and questions."}
           </p>
-          <Link to="/">
-            <Button variant="outline">
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to Overview
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <DraftsDrawer />
+          {analysisResult && (
+            <Button type="button" variant="outline" size="sm" onClick={resetWorkspace}>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              New Review
             </Button>
-          </Link>
-        </CardContent>
-      </Card>
+          )}
+        </div>
+      </div>
+
+      {!analysisResult && <IntakePanel profiles={profiles} />}
+
+      <AnalysisLoadingAndError />
+
+      {analysisResult && (
+        <div className="space-y-6">
+          {/* Summary KPI strip */}
+          <section
+            aria-label="Analysis summary counts"
+            className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:hidden"
+          >
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3.5">
+              <p className="text-xs font-medium text-emerald-800">Confirmed</p>
+              <p className="mt-1 text-2xl font-bold text-emerald-900">
+                {analysisResult.readiness.confirmed_count}
+              </p>
+            </div>
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
+              <p className="text-xs font-medium text-amber-800">Unclear</p>
+              <p className="mt-1 text-2xl font-bold text-amber-900">
+                {analysisResult.readiness.unclear_count}
+              </p>
+            </div>
+            <div className="rounded-lg border border-rose-200 bg-rose-50 p-3.5">
+              <p className="text-xs font-medium text-rose-800">Missing Decisions</p>
+              <p className="mt-1 text-2xl font-bold text-rose-900">
+                {analysisResult.readiness.missing_count}
+              </p>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3.5">
+              <p className="text-xs font-medium text-slate-600">Critical (P1) Questions</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">
+                {analysisResult.readiness.p1_blocker_count}
+              </p>
+            </div>
+          </section>
+
+          <p className="rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-600 print:hidden">
+            {analysisResult.processing_notice} · {analysisResult.readiness.summary}
+            {analysisResult.validation_audit.candidates_rejected > 0 &&
+              ` (${analysisResult.validation_audit.candidates_rejected} ungrounded candidate(s) rejected by evidence gate.)`}
+          </p>
+
+          {/* Main 3-column desktop / stacked mobile layout */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="space-y-6 lg:col-span-4 print:hidden">
+              <OriginalSourcePanel sourceDocument={analysisResult.source_document} />
+            </div>
+
+            <div className="lg:col-span-4 print:hidden">
+              <RequirementsReviewPanel analysis={analysisResult} />
+            </div>
+
+            <div className="lg:col-span-4 print:col-span-12">
+              <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+                <div
+                  role="tablist"
+                  aria-label="Output workspace tabs"
+                  className="flex border-b border-slate-200 px-3 pt-2 print:hidden"
+                >
+                  {(
+                    [
+                      { id: "brief", label: "Project Brief" },
+                      {
+                        id: "checklist",
+                        label: `Deliverables (${analysisResult.deliverables_checklist.length})`,
+                      },
+                      {
+                        id: "questions",
+                        label: `Questions (${analysisResult.questions.length})`,
+                      },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`border-b-2 px-3 py-2.5 text-xs font-semibold transition-colors ${
+                        activeTab === tab.id
+                          ? "border-brand-600 text-brand-700"
+                          : "border-transparent text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="p-4" role="tabpanel">
+                  {activeTab === "brief" && <BriefEditorPanel analysis={analysisResult} />}
+                  {activeTab === "checklist" && <ChecklistPanel analysis={analysisResult} />}
+                  {activeTab === "questions" && <QuestionsPanel analysis={analysisResult} />}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
