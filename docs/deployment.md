@@ -31,7 +31,7 @@
 1. Import `https://github.com/krishna-marathe/BriefReady` in Vercel with **Root Directory** = `frontend`.
 2. Set build environment variable:
    - `VITE_API_BASE_URL` = `https://<your-render-service>.onrender.com`
-   - `VITE_API_TIMEOUT_MS` = `45000`
+   - `VITE_API_TIMEOUT_MS` = `75000` (accommodates Render free-tier cold start + Adaption inference)
 3. Deploy. Vercel uses `frontend/vercel.json` for SPA rewrites and security headers.
 4. Copy the live Vercel URL into Render's `ALLOWED_ORIGINS` and redeploy/save Render env.
 

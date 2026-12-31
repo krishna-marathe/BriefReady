@@ -31,7 +31,11 @@ export function AnalysisLoadingAndError() {
             <p className="text-sm font-medium text-brand-900">
               Analysing and validating your project request...
             </p>
-            <p className="text-xs text-brand-700">Elapsed: {elapsedSeconds}s</p>
+            <p className="text-xs text-brand-700">
+              Elapsed: {elapsedSeconds}s
+              {elapsedSeconds >= 10 &&
+                " · Free-tier backend cold starts can take up to ~50s on first request."}
+            </p>
           </div>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={cancelAnalysis}>
