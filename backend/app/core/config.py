@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     max_request_body_bytes: int = Field(default=65536, ge=1024, le=1_048_576)
     max_project_request_chars: int = Field(default=20000, ge=100, le=100_000)
-    request_timeout_seconds: int = Field(default=40, ge=1, le=120)
+    request_timeout_seconds: int = Field(default=60, ge=1, le=120)
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     enable_docs: bool | None = None

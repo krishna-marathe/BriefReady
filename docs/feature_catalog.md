@@ -123,3 +123,20 @@ This document maps BriefReady's **8 core functional modules** and **advanced cap
 | Team collaboration / comments / RBAC | **Excluded** | Tier E |
 | Slack / Notion / Jira / Email integrations | **Excluded** | Tier E |
 | Server-side request history database | **Excluded** | Tier E |
+
+
+## Phase 5D Features (Implemented)
+- **Multi-Project Dashboard**: Opt-in browser storage (`v3` with `v1/v2` migration), create/rename/archive/delete, search/filter/sort, live readiness & clarification metrics.
+- **Requirement Traceability Matrix**: Full provenance table with source/question navigation and formula-safe CSV export.
+- **Acceptance Criteria Suggestions**: Deterministic criteria for confirmed deliverables/features with explicit separation between proposed suggestions and client-confirmed criteria.
+- **Professional Exports & Backup/Restore**: Client-side PDF, Markdown, Plain Text, CSV, and JSON Backup/Restore across Editable Draft, Confirmed-Scope, and Full Audit modes.
+
+
+## Phase 5E Features (Implemented)
+- **Multi-Format Document Import**: Browser-local extraction for TXT, Markdown, EML, PDF (`pdfjs-dist`), and DOCX (`mammoth`) with drag-and-drop, size/page/char limits, and append/replace controls.
+- **Multilingual Project Analysis**: Deterministic detection (`english`, `hindi`, `marathi`, `hinglish`, `mixed`) and multilingual ambiguity rules preserving verbatim Devanagari/Hinglish quotations and code-point offsets.
+- **Unified Source Evidence Index**: Source switcher in `OriginalSourcePanel` covering Initial Request, Client Replies, and Approval Evidence with automatic source switching on citation click.
+- **Unicode PDF Export**: `pdf-lib` PDF generation with explicit warning and lossless Print/Markdown/Plain-Text alternatives when Devanagari or non-WinAnsi characters are present without an embedded TTF font.
+- **Screenshot OCR**: Browser-local `tesseract.js` extraction for PNG/JPEG/WebP with size/dimension limits, confidence indicator, and editable review before submission.
+- **Optional Voice Dictation**: Browser `SpeechRecognition` integration with language selection, vendor disclosure, and clean fallback where unsupported.
+- **Landing Page & Global UX**: Interactive deterministic preview demo, use cases, FAQ, and persisted Light/Dark theme toggle.

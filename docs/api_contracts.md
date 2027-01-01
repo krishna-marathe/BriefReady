@@ -203,8 +203,37 @@ ReadinessLevel: "Not Ready" | "Needs Clarification" | "Ready for Estimate"
     "unclear_count": 3,
     "missing_count": 5,
     "p1_blocker_count": 4,
-    "summary": "4 P1 decisions remain unresolved before an accurate estimate can be given."
+    "summary": "Readiness score 25/100: 4 critical (P1) clarification(s) and 3 unclear item(s) must be resolved before estimation.",
+    "score": 25,
+    "max_score": 100,
+    "factors": [
+      {
+        "category": "deliverables",
+        "label": "Deliverables",
+        "weight": 25,
+        "earned_points": 25,
+        "status": "confirmed",
+        "reason": "1 confirmed deliverable(s) with verified source evidence."
+      }
+    ],
+    "excluded_categories": [],
+    "blocking_decisions": ["Target launch date"],
+    "recommended_actions": ["Send the 4 critical (P1) clarification question(s) to the client."],
+    "confidence_disclaimer": "Readiness measures deterministic specification completeness, not AI model confidence."
   },
+  "risks": [
+    {
+      "id": "risk_001",
+      "risk_type": "missing_deadline",
+      "title": "Unconfirmed or Vague Delivery Deadline",
+      "reason": "Timeline uses vague wording (e.g., ASAP/quickly) without a concrete target date.",
+      "severity": "high",
+      "priority": "P1",
+      "supporting_evidence": [],
+      "related_requirement_ids": [],
+      "recommended_action": "Ask the client for a concrete target launch date and any hard external milestones."
+    }
+  ],
   "validation_audit": {
     "candidates_extracted": 5,
     "candidates_rejected": 0,
@@ -214,23 +243,42 @@ ReadinessLevel: "Not Ready" | "Needs Clarification" | "Ready for Estimate"
 }
 ```
 
-### `POST /api/v1/revalidate` *(Tier C)*
-**Request Body**:
+### `POST /api/v1/revalidate` *(Phase 5B — Implemented)*
+**Request Body** (`RevalidationRequest`):
 ```json
 {
-  "raw_text": "Build a modern website with booking functionality. Need it ASAP.",
-  "profile_id": "website",
-  "current_requirements": [],
-  "clarifications": [
+  "previous_analysis": { "...": "AnalysisResult from /analyze" },
+  "client_replies": [
     {
-      "question_id": "q_01",
-      "question_text": "What should the booking functionality support?",
-      "answer_text": "Simple 30-minute consultation slots synced with Google Calendar, no online payment."
+      "id": "reply_001",
+      "reply_text": "Launch by 2027-04-15. Client will handle hosting.",
+      "source_type": "email",
+      "reply_date": "2027-01-01",
+      "related_question_ids": ["q_001"]
     }
-  ]
+  ],
+  "acknowledge_hosted_processing": true
 }
 ```
-**Response `200 OK`**: Returns updated `ReviewResponse` with newly resolved items tagged `origin: "clarification_resolved"` while `raw_text` remains identical.
+**Response `200 OK`** (`RevalidationPreviewResponse`): Returns `request_id`, `revalidation_token`, `transitions` (`RequirementTransition[]` with `change_type`, `previous_statement`, `proposed_statement`, `previous_classification`, `proposed_classification`, `supporting_evidence`, `explanation`), and `proposed_analysis` (`AnalysisResult` with regenerated brief, checklist, questions, readiness, and risks) for user review before applying. `previous_analysis.source_document` remains immutable.
+
+### `POST /api/v1/compare-scope` *(Phase 5C — Implemented)*
+**Request Body** (`ScopeComparisonRequest`):
+```json
+{
+  "baseline": { "...": "ProjectBaseline (is_user_reviewed=true, is_client_approved=false)" },
+  "follow_up": {
+    "id": "fu_001",
+    "message_text": "Please expand the website to 5 pages and add a blog section.",
+    "source_type": "email",
+    "message_date": "2027-01-01",
+    "related_version": 1
+  },
+  "previous_analysis": { "...": "Current AnalysisResult" },
+  "acknowledge_hosted_processing": true
+}
+```
+**Response `200 OK`** (`ScopeComparisonResponse`): Validates `baseline.requirements` against `baseline.source_document.raw_text`, extracts and gates follow-up evidence, classifies changes (`added`, `modified`, `explicit_removal_requested`, `unchanged`, `duplicate`, `conflicting`, `unclear`), computes qualitative `impact_summary`, and returns `proposed_analysis` + `comparison_token` for side-by-side review before applying.
 
 ---
 

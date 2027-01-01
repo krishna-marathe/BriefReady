@@ -1,0 +1,74 @@
+[
+  {
+    "id": "ho_01",
+    "category": "structured",
+    "raw_text": "Build a 6-page portfolio website with an image gallery and contact form. Launch by 2027-07-01. Client will supply all photos.",
+    "expected_confirmed": ["6-page", "image gallery", "contact form", "2027-07-01", "Client will supply all photos"],
+    "expected_unclear": []
+  },
+  {
+    "id": "ho_02",
+    "category": "structured",
+    "raw_text": "Develop an Android inventory app with barcode scanning. Budget is $6,500. No iOS app needed.",
+    "expected_confirmed": ["Android", "barcode scanning", "$6,500", "iOS"],
+    "expected_unclear": []
+  },
+  {
+    "id": "ho_03",
+    "category": "conditional",
+    "raw_text": "Create a restaurant website with menu page. Add table reservation if budget allows. Need it quickly.",
+    "expected_confirmed": ["restaurant website", "menu"],
+    "expected_unclear": ["quickly"],
+    "expected_conditional": true
+  },
+  {
+    "id": "ho_04",
+    "category": "vague",
+    "raw_text": "Need a modern and sleek SaaS landing page ASAP.",
+    "expected_confirmed": ["landing page"],
+    "expected_unclear": ["modern", "sleek", "ASAP"]
+  },
+  {
+    "id": "ho_05",
+    "category": "contradiction",
+    "raw_text": "Include online checkout with Razorpay. Online checkout is excluded from this phase.",
+    "expected_confirmed": [],
+    "expected_unclear": [],
+    "expected_conflict": true
+  },
+  {
+    "id": "ho_06",
+    "category": "exclusion",
+    "raw_text": "Build a clinic booking portal with SMS reminders. Do not include video consultations.",
+    "expected_confirmed": ["booking portal", "SMS reminders", "video consultations"],
+    "expected_unclear": []
+  },
+  {
+    "id": "ho_07",
+    "category": "multilingual",
+    "raw_text": "Humein ek 5-page business website chahiye contact form ke saath, 2027-06-15 tak.",
+    "expected_confirmed": ["5-page", "contact form", "2027-06-15"],
+    "expected_unclear": []
+  },
+  {
+    "id": "ho_08",
+    "category": "multilingual",
+    "raw_text": "आमच्या दुकानासाठी छान website पाहिजे, पेमेंट गेटवे नको, लवकर पूर्ण करा.",
+    "expected_confirmed": ["website", "पेमेंट गेटवे"],
+    "expected_unclear": ["छान", "लवकर"]
+  },
+  {
+    "id": "ho_09",
+    "category": "scope_change",
+    "raw_text": "Build a 3-page website with a contact form.",
+    "follow_up_text": "Remove the contact form from scope.",
+    "expected_change_type": "explicit_removal_requested"
+  },
+  {
+    "id": "ho_10",
+    "category": "scope_change",
+    "raw_text": "Build a 3-page website with a contact form.",
+    "follow_up_text": "Add a customer testimonials carousel.",
+    "expected_change_type": "added"
+  }
+]

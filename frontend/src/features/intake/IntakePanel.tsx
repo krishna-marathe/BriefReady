@@ -1,6 +1,26 @@
-import { ClipboardPaste, RotateCcw, Send, ShieldAlert } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ClipboardPaste,
+  FileUp,
+  Image as ImageIcon,
+  Lightbulb,
+  Mic,
+  MicOff,
+  RotateCcw,
+  Send,
+  ShieldAlert,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { extractDocumentText } from "@/features/intake/documentImporter";
+import { runLivePreAnalysis } from "@/features/intake/livePreAnalysis";
+import { runScreenshotOcr } from "@/features/intake/screenshotOcr";
+import {
+  createVoiceRecognizer,
+  isVoiceDictationSupported,
+  type SpeechRecognitionLike,
+  type VoiceLanguageCode,
+} from "@/features/intake/voiceDictation";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { ProjectProfile } from "@/types/contracts";
 
@@ -41,6 +61,116 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
 
   const charCount = rawText.length;
   const trimmedLen = rawText.trim().length;
+  const [debouncedText, setDebouncedText] = useState(rawText);
+  const [importMode, setImportMode] = useState<"replace" | "append">("replace");
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [ocrUncertaintyNote, setOcrUncertaintyNote] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<VoiceLanguageCode>("en-IN");
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const recognizerRef = useRef<SpeechRecognitionLike | null>(null);
+  const voiceSupported = isVoiceDictationSupported();
+
+  const applyImportedText = (newText: string, sourceNotice: string) => {
+    const merged =
+      importMode === "append" && rawText.trim() ? `${rawText.trim()}\n\n${newText}` : newText;
+    setRawText(merged.slice(0, MAX_CHARS));
+    setImportStatus(sourceNotice);
+    setImportError(null);
+  };
+
+  const handleDocumentImport = async (file: File | undefined) => {
+    if (!file) return;
+    setImportError(null);
+    setOcrUncertaintyNote(null);
+    try {
+      const res = await extractDocumentText(file, (pct, msg) =>
+        setImportStatus(`${msg} (${pct}%)`),
+      );
+      const pageLabel = res.metadata.pageCount ? `, ${res.metadata.pageCount} page(s)` : "";
+      applyImportedText(
+        res.text,
+        `Imported "${res.metadata.filename}" (${res.metadata.format.toUpperCase()}${pageLabel}, ${res.metadata.charCount} chars). Review before submitting.`,
+      );
+    } catch (err) {
+      setImportStatus(null);
+      setImportError(err instanceof Error ? err.message : "Document extraction failed.");
+    }
+  };
+
+  const handleScreenshotOcr = async (file: File | undefined) => {
+    if (!file) return;
+    setImportError(null);
+    setOcrUncertaintyNote(null);
+    try {
+      const res = await runScreenshotOcr(file, (pct, msg) =>
+        setImportStatus(`${msg} (${pct}%)`),
+      );
+      applyImportedText(
+        `[OCR Transcript from ${res.metadata.filename} — review & correct before submitting]\n${res.rawOcrText}`,
+        `OCR extracted ${res.rawOcrText.length} chars from ${res.metadata.filename} (${res.metadata.width}x${res.metadata.height}, confidence ~${res.confidence}%).`,
+      );
+      if (res.lowConfidence) {
+        setOcrUncertaintyNote(
+          `OCR confidence is low (${res.confidence}%). Carefully verify names, numbers, and dates before analyzing.`,
+        );
+      }
+    } catch (err) {
+      setImportStatus(null);
+      setImportError(err instanceof Error ? err.message : "Screenshot OCR failed.");
+    }
+  };
+
+  const handleToggleVoice = () => {
+    if (isListening) {
+      recognizerRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+    const rec = createVoiceRecognizer(voiceLang);
+    if (!rec) {
+      setVoiceNotice("Voice dictation is not supported in this browser.");
+      return;
+    }
+    recognizerRef.current = rec;
+    rec.onresult = (ev) => {
+      const parts: string[] = [];
+      for (let i = 0; i < ev.results.length; i++) {
+        const res = ev.results[i];
+        if (res && res[0]) parts.push(res[0].transcript);
+      }
+      const transcript = parts.join(" ").trim();
+      if (transcript) {
+        setRawText(transcript.slice(0, MAX_CHARS));
+      }
+    };
+    rec.onerror = (ev) => {
+      setVoiceNotice(`Voice recognition error: ${ev.error ?? "unknown"}`);
+      setIsListening(false);
+    };
+    rec.onend = () => setIsListening(false);
+    rec.start();
+    setIsListening(true);
+    setVoiceNotice(
+      "Listening via browser speech recognition (may use your browser vendor's speech service). Audio is not stored.",
+    );
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedText(rawText), 120);
+    return () => window.clearTimeout(timer);
+  }, [rawText]);
+
+  const liveHints = useMemo(
+    () => runLivePreAnalysis(debouncedText, profiles, selectedProfileId),
+    [debouncedText, profiles, selectedProfileId],
+  );
+  const showLiveHints =
+    debouncedText.trim().length >= 5 &&
+    (liveHints.vaguePhrases.length > 0 ||
+      liveHints.detectedSignals.length > 0 ||
+      liveHints.missingProfileDecisions.length > 0);
   const isTooShort = trimmedLen > 0 && trimmedLen < MIN_CHARS;
   const isTooLong = charCount > MAX_CHARS;
   const canSubmit =
@@ -108,6 +238,103 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
           ))}
         </div>
 
+        {/* Multi-format Document Import, Screenshot OCR & Optional Voice Dictation */}
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const f = e.dataTransfer.files?.[0];
+            if (!f) return;
+            if (f.type.startsWith("image/")) {
+              void handleScreenshotOcr(f);
+            } else {
+              void handleDocumentImport(f);
+            }
+          }}
+          className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-3 text-xs space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium text-slate-700">
+              Drop or import TXT, PDF, DOCX, EML, Markdown, or PNG/JPEG/WebP screenshot:
+            </span>
+            <select
+              aria-label="Import insertion mode"
+              value={importMode}
+              onChange={(e) => setImportMode(e.target.value as "replace" | "append")}
+              className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] text-slate-800"
+            >
+              <option value="replace">Replace text</option>
+              <option value="append">Append to text</option>
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
+              <FileUp className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" />
+              Import Document
+              <input
+                type="file"
+                accept=".txt,.md,.markdown,.eml,.pdf,.docx"
+                className="sr-only"
+                onChange={(e) => void handleDocumentImport(e.target.files?.[0])}
+              />
+            </label>
+
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-100">
+              <ImageIcon className="h-3.5 w-3.5 text-brand-700" aria-hidden="true" />
+              Screenshot OCR
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                onChange={(e) => void handleScreenshotOcr(e.target.files?.[0])}
+              />
+            </label>
+
+            {voiceSupported ? (
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="Voice dictation language"
+                  value={voiceLang}
+                  onChange={(e) => setVoiceLang(e.target.value as VoiceLanguageCode)}
+                  className="rounded border border-slate-300 bg-white px-2 py-1.5 text-[11px]"
+                >
+                  <option value="en-IN">English (India)</option>
+                  <option value="en-US">English (US)</option>
+                  <option value="hi-IN">Hindi</option>
+                  <option value="mr-IN">Marathi</option>
+                </select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={isListening ? "default" : "outline"}
+                  onClick={handleToggleVoice}
+                >
+                  {isListening ? (
+                    <MicOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {isListening ? "Stop Dictation" : "Voice Dictate"}
+                </Button>
+              </div>
+            ) : (
+              <span className="text-[11px] text-slate-500">
+                Voice dictation unavailable in this browser.
+              </span>
+            )}
+          </div>
+
+          {importStatus && <p className="text-emerald-800 font-medium">{importStatus}</p>}
+          {ocrUncertaintyNote && <p className="text-amber-800 font-medium">{ocrUncertaintyNote}</p>}
+          {voiceNotice && <p className="text-slate-600">{voiceNotice}</p>}
+          {importError && (
+            <p role="alert" className="text-rose-700 font-medium">
+              {importError}
+            </p>
+          )}
+        </div>
+
         {/* Main textarea */}
         <div>
           <label htmlFor="client-request-input" className="sr-only">
@@ -136,6 +363,69 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
             </span>
           </div>
         </div>
+
+        {/* Live deterministic pre-analysis hints (zero LLM calls) */}
+        {showLiveHints && (
+          <section
+            aria-label="Live preliminary pre-analysis hints"
+            data-testid="live-pre-analysis"
+            className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 text-xs space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 font-semibold text-slate-800">
+                <Lightbulb className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                Preliminary Hints (Local Deterministic Preview — Not Verified Requirements)
+              </p>
+              <span className="rounded bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                Profile hint: {liveHints.inferredProfileId}
+              </span>
+            </div>
+
+            {liveHints.vaguePhrases.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-amber-900">Vague wording:</span>
+                {liveHints.vaguePhrases.map((v) => (
+                  <span
+                    key={v.phrase}
+                    title={v.note}
+                    className="rounded border border-amber-300 bg-amber-100/80 px-2 py-0.5 font-medium text-amber-950"
+                  >
+                    {v.phrase}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {liveHints.detectedSignals.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-slate-700">Possible signals:</span>
+                {liveHints.detectedSignals.map((s, idx) => (
+                  <span
+                    key={`${s.category}-${idx}`}
+                    title={s.note}
+                    className="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-900"
+                  >
+                    {s.category}: &ldquo;{s.phrase}&rdquo;
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {liveHints.missingProfileDecisions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-slate-700">Decisions not yet mentioned:</span>
+                {liveHints.missingProfileDecisions.map((m) => (
+                  <span
+                    key={m.key}
+                    className="rounded border border-slate-200 bg-white px-2 py-0.5 text-slate-700"
+                  >
+                    {m.label} ({m.priority})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Profile selector + Consent */}
         <div className="grid gap-4 sm:grid-cols-2">

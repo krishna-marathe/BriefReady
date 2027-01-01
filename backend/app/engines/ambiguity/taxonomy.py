@@ -19,7 +19,9 @@ AMBIGUITY_RULES: list[tuple[AmbiguityCategory, re.Pattern[str], str]] = [
         AmbiguityCategory.SUBJECTIVE_WORDING,
         re.compile(
             r"\b(?:modern|simple|beautiful|professional|premium|attractive|"
-            r"clean|sleek|minimalist|intuitive|nice)\b",
+            r"clean|sleek|minimalist|intuitive|nice|"
+            r"achha|accha|sundar|badhiya|mast|chhaan|shandar)\b|"
+            r"(?:आकर्षक|सुंदर|छान|चांगले|मस्त|अच्छा|बढ़िया)",
             re.IGNORECASE,
         ),
         "Subjective aesthetic or design term without concrete visual references or criteria.",
@@ -34,13 +36,20 @@ AMBIGUITY_RULES: list[tuple[AmbiguityCategory, re.Pattern[str], str]] = [
     ),
     (
         AmbiguityCategory.VAGUE_TIMELINE,
-        re.compile(r"\b(?:asap|quickly|soon|right\s+away|urgently)\b", re.IGNORECASE),
+        re.compile(
+            r"\b(?:asap|quickly|soon|right\s+away|urgently|"
+            r"jaldi|jald\s+se\s+jald|turant|lavkar)\b|"
+            r"(?:लवकर|लवकरात\s+लवकर|जल्दी|तुरंत)",
+            re.IGNORECASE,
+        ),
         "Vague timeline expression; no concrete date or delivery window is specified.",
     ),
     (
         AmbiguityCategory.VAGUE_QUANTITY,
         re.compile(
-            r"\b(?:few|several|many|some|various|multiple|a\s+couple\s+of)\b",
+            r"\b(?:few|several|many|some|various|multiple|a\s+couple\s+of|"
+            r"kuch|thoda|bahut|zyada)\b|"
+            r"(?:काही|थोडे|खूप|कुछ|थोड़ा|बहुत)",
             re.IGNORECASE,
         ),
         "Imprecise quantity without an exact count or bounded range.",

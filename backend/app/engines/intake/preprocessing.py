@@ -4,6 +4,7 @@ import uuid
 
 from pydantic import BaseModel, Field
 
+from app.engines.intake.language import detect_request_language
 from app.engines.intake.privacy import (
     DetailedPrivacyWarning,
     scan_privacy_warnings,
@@ -26,12 +27,15 @@ def preprocess_request(raw_text: str, *, document_id: str | None = None) -> Prep
     segments = segment_text(raw_text)
     detailed_warnings = scan_privacy_warnings(raw_text)
     summary_warnings = summarize_privacy_warnings(detailed_warnings)
+    detected_lang, lang_note = detect_request_language(raw_text)
 
     doc = SourceDocument(
         id=doc_id,
         raw_text=raw_text,
         segments=segments,
         privacy_warnings=summary_warnings,
+        detected_language=detected_lang,
+        language_note=lang_note,
     )
     return PreprocessedSource(
         document=doc,

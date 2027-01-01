@@ -43,15 +43,21 @@ def _infer_modality_for_segment(
 ) -> tuple[Modality, str | None]:
     if seg is None:
         return Modality.UNSPECIFIED, None
-    for sig in signals:
-        if seg.start_offset <= sig.start_offset and sig.end_offset <= seg.end_offset:
-            if sig.category == SignalCategory.CONDITION and sig.extracted_value:
-                cond = sig.extracted_value.get("condition_text")
-                return Modality.CONDITIONAL, str(cond) if cond else sig.phrase
-            if sig.category == SignalCategory.MODALITY and sig.extracted_value:
-                mod_val = sig.extracted_value.get("modality")
-                if mod_val in {Modality.MANDATORY.value, Modality.OPTIONAL.value}:
-                    return Modality(str(mod_val)), None
+    seg_signals = [
+        sig
+        for sig in signals
+        if seg.start_offset <= sig.start_offset and sig.end_offset <= seg.end_offset
+    ]
+    # Conditional clauses take precedence over generic modality in the same segment
+    for sig in seg_signals:
+        if sig.category == SignalCategory.CONDITION and sig.extracted_value:
+            cond = sig.extracted_value.get("condition_text")
+            return Modality.CONDITIONAL, str(cond) if cond else sig.phrase
+    for sig in seg_signals:
+        if sig.category == SignalCategory.MODALITY and sig.extracted_value:
+            mod_val = sig.extracted_value.get("modality")
+            if mod_val in {Modality.MANDATORY.value, Modality.OPTIONAL.value}:
+                return Modality(str(mod_val)), None
     return Modality.UNSPECIFIED, None
 
 

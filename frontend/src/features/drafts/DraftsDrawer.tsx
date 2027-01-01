@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FolderOpen, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  CURRENT_DRAFT_SCHEMA_VERSION,
   loadLocalDrafts,
   saveLocalDrafts,
   type LocalDraft,
@@ -17,6 +18,14 @@ export function DraftsDrawer() {
     checklistState,
     userChecklistItems,
     editedQuestions,
+    customQuestions,
+    dismissedQuestionIds,
+    questionDraftAnswers,
+    clientReplies,
+    clarificationHistory,
+    baselines,
+    versionSnapshots,
+    approvalRecords,
     loadDraft,
   } = useWorkspaceStore();
 
@@ -36,7 +45,7 @@ export function DraftsDrawer() {
       draftName.trim() || `Brief Draft (${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`;
     const newDraft: LocalDraft = {
       id: `draft_${Date.now()}`,
-      version: 1,
+      version: CURRENT_DRAFT_SCHEMA_VERSION,
       name,
       savedAtIso: new Date().toISOString(),
       rawText,
@@ -46,6 +55,14 @@ export function DraftsDrawer() {
       checklistState,
       userChecklistItems,
       editedQuestions,
+      customQuestions,
+      dismissedQuestionIds,
+      questionDraftAnswers,
+      clientReplies,
+      clarificationHistory,
+      baselines,
+      versionSnapshots,
+      approvalRecords,
     };
     const next = [newDraft, ...drafts].slice(0, 20);
     const res = saveLocalDrafts(next);

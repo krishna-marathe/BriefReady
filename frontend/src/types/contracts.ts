@@ -83,6 +83,8 @@ export interface SourceDocument {
   raw_text: string;
   segments: SourceSegment[];
   privacy_warnings: PrivacyWarning[];
+  detected_language?: string | null;
+  language_note?: string | null;
 }
 
 export interface DecisionField {
@@ -215,6 +217,17 @@ export interface ValidationAudit {
   warnings: string[];
 }
 
+export type ReadinessFactorStatus = "confirmed" | "unclear" | "missing" | "excluded_irrelevant";
+
+export interface ReadinessFactor {
+  category: string;
+  label: string;
+  weight: number;
+  earned_points: number;
+  status: ReadinessFactorStatus;
+  reason: string;
+}
+
 export interface ReadinessAssessment {
   level: ReadinessLevel;
   confirmed_count: number;
@@ -222,6 +235,35 @@ export interface ReadinessAssessment {
   missing_count: number;
   p1_blocker_count: number;
   summary: string;
+  score?: number;
+  max_score?: number;
+  factors?: ReadinessFactor[];
+  excluded_categories?: string[];
+  blocking_decisions?: string[];
+  recommended_actions?: string[];
+  confidence_disclaimer?: string;
+}
+
+export type RiskType =
+  | "missing_deadline"
+  | "undefined_budget"
+  | "vague_requirements"
+  | "scope_contradiction"
+  | "unassigned_responsibility"
+  | "missing_acceptance_criteria"
+  | "conditional_feature"
+  | "unresolved_dependency";
+
+export interface ProjectRisk {
+  id: string;
+  risk_type: RiskType;
+  title: string;
+  reason: string;
+  severity: "high" | "medium" | "low";
+  priority: PriorityLevel;
+  supporting_evidence: EvidenceSpan[];
+  related_requirement_ids: string[];
+  recommended_action: string;
 }
 
 export interface AnalysisResult {
@@ -237,6 +279,7 @@ export interface AnalysisResult {
   deliverables_checklist: Deliverable[];
   brief: ProjectBrief;
   readiness: ReadinessAssessment;
+  risks?: ProjectRisk[];
   validation_audit: ValidationAudit;
   processing_notice: string;
 }
@@ -254,3 +297,187 @@ export interface ReviewState {
   has_unsaved_edits: boolean;
   last_updated_iso?: string | null;
 }
+
+export type ReplySourceType = "email" | "chat" | "meeting_notes" | "other";
+
+export interface ClientReplyRecord {
+  id: string;
+  reply_text: string;
+  source_type: ReplySourceType;
+  reply_date: string;
+  related_question_ids: string[];
+  source_document_id?: string | null;
+}
+
+export interface RevalidationRequest {
+  previous_analysis: AnalysisResult;
+  client_replies: ClientReplyRecord[];
+  acknowledge_hosted_processing: boolean;
+}
+
+export interface RequirementTransition {
+  id: string;
+  change_type: "resolved" | "new_requirement" | "contradiction" | "downgraded" | "unchanged";
+  requirement_id: string;
+  previous_statement?: string | null;
+  proposed_statement: string;
+  previous_classification?: Classification | null;
+  proposed_classification: Classification;
+  supporting_evidence: EvidenceSpan[];
+  reply_id?: string | null;
+  explanation: string;
+}
+
+export interface RevalidationPreviewResponse {
+  request_id: string;
+  revalidation_token: string;
+  transitions: RequirementTransition[];
+  proposed_analysis: AnalysisResult;
+  privacy_warnings: PrivacyWarning[];
+  processing_notice: string;
+}
+
+export interface ClarificationHistoryEntry {
+  id: string;
+  timestamp_iso: string;
+  revalidation_token: string;
+  replies: ClientReplyRecord[];
+  transitions: RequirementTransition[];
+  questions_snapshot: ClarificationQuestion[];
+}
+
+export type ApprovalStatus =
+  | "proposed"
+  | "reviewed"
+  | "client_approval_recorded"
+  | "rejected"
+  | "needs_clarification";
+
+export type ScopeChangeType =
+  | "added"
+  | "modified"
+  | "explicit_removal_requested"
+  | "unchanged"
+  | "duplicate"
+  | "conflicting"
+  | "unclear";
+
+export type ImpactCategory =
+  | "development_effort"
+  | "deliverables"
+  | "project_timeline"
+  | "budget"
+  | "technical_complexity"
+  | "client_responsibilities"
+  | "acceptance_criteria"
+  | "dependencies";
+
+export interface ImpactAssessmentItem {
+  category: ImpactCategory;
+  assessment: string;
+  reason: string;
+}
+
+export interface ProjectBaseline {
+  baseline_id: string;
+  project_id: string;
+  version_number: number;
+  version_label: string;
+  created_at_iso: string;
+  is_user_reviewed: boolean;
+  is_client_approved: boolean;
+  source_document: SourceDocument;
+  requirements: Requirement[];
+  deliverables: Deliverable[];
+  constraints: Requirement[];
+  exclusions: Requirement[];
+  responsibilities: Requirement[];
+  deadlines: Requirement[];
+  unresolved_requirements: Requirement[];
+}
+
+export interface FollowUpMessage {
+  id: string;
+  message_text: string;
+  source_type: ReplySourceType;
+  message_date: string;
+  related_version: number;
+  source_document_id?: string | null;
+}
+
+export interface ScopeComparisonRequest {
+  baseline: ProjectBaseline;
+  follow_up: FollowUpMessage;
+  previous_analysis: AnalysisResult;
+  acknowledge_hosted_processing: boolean;
+}
+
+export interface ScopeChangeItem {
+  id: string;
+  requirement_id: string;
+  previous_statement?: string | null;
+  proposed_statement: string;
+  change_type: ScopeChangeType;
+  baseline_evidence: EvidenceSpan[];
+  follow_up_evidence: EvidenceSpan[];
+  explanation: string;
+  impact_assessments: ImpactAssessmentItem[];
+  approval_status: ApprovalStatus;
+  proposed_requirement?: Requirement | null;
+}
+
+export interface ScopeComparisonResponse {
+  request_id: string;
+  comparison_token: string;
+  baseline_id: string;
+  follow_up_document: SourceDocument;
+  changes: ScopeChangeItem[];
+  impact_summary: ImpactAssessmentItem[];
+  proposed_analysis: AnalysisResult;
+  privacy_warnings: PrivacyWarning[];
+  processing_notice: string;
+}
+
+export interface ApprovalEvidenceRecord {
+  id: string;
+  source_type: ReplySourceType;
+  approval_date: string;
+  approval_text: string;
+  related_change_ids: string[];
+  reviewer_action: "client_approval_recorded" | "needs_clarification" | "rejected";
+  recorded_at_iso: string;
+}
+
+export interface ProjectVersionSnapshot {
+  version_number: number;
+  version_label: string;
+  created_at_iso: string;
+  snapshot_type: "initial_review" | "clarification" | "scope_changes" | "client_approval" | "restored_draft";
+  analysis: AnalysisResult;
+  is_user_reviewed: boolean;
+  is_client_approved: boolean;
+  approval_evidence_ids: string[];
+  change_summary: string;
+}
+
+export type AcceptanceConfirmationStatus =
+  | "proposed_suggestion"
+  | "confirmed_from_source"
+  | "client_confirmed";
+
+export interface AcceptanceCriterion {
+  id: string;
+  requirement_id: string;
+  statement: string;
+  verification_method: string;
+  confirmation_status: AcceptanceConfirmationStatus;
+  supporting_evidence: EvidenceSpan[];
+  client_confirmation_note?: string;
+  is_edited?: boolean;
+}
+
+export type ProjectLifecycleState =
+  | "draft"
+  | "clarification_pending"
+  | "reviewed"
+  | "client_approved";

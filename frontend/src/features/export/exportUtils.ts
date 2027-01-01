@@ -59,6 +59,8 @@ export function formatChecklistText(
   return lines.join("\n");
 }
 
+export type QuestionCopyFormat = "plain" | "email" | "whatsapp" | "checklist";
+
 export function formatQuestionsText(
   questions: ClarificationQuestion[],
   editedQuestions: Record<string, string>,
@@ -69,6 +71,55 @@ export function formatQuestionsText(
       return `${idx + 1}. [${q.priority}] ${text}`;
     })
     .join("\n");
+}
+
+export function formatQuestionsByStyle(
+  questions: ClarificationQuestion[],
+  editedQuestions: Record<string, string>,
+  format: QuestionCopyFormat,
+): string {
+  if (format === "plain") {
+    return formatQuestionsText(questions, editedQuestions);
+  }
+  if (format === "checklist") {
+    return questions
+      .map((q) => {
+        const text = editedQuestions[q.id] ?? q.question;
+        return `- [ ] [${q.priority}] ${text}`;
+      })
+      .join("\n");
+  }
+  if (format === "whatsapp") {
+    const groups: Array<{ prio: string; label: string }> = [
+      { prio: "P1", label: "*Critical (P1)*" },
+      { prio: "P2", label: "*Important (P2)*" },
+      { prio: "P3", label: "*Optional / Later (P3)*" },
+    ];
+    const parts: string[] = ["Hi! Before we finalize the project scope, could you clarify:"];
+    for (const g of groups) {
+      const items = questions.filter((q) => q.priority === g.prio);
+      if (items.length === 0) continue;
+      parts.push("", g.label);
+      for (const q of items) {
+        parts.push(`• ${editedQuestions[q.id] ?? q.question}`);
+      }
+    }
+    return parts.join("\n");
+  }
+  // Professional email format
+  const lines = [
+    "Subject: Quick clarification questions before finalizing your project brief",
+    "",
+    "Hi,",
+    "",
+    "Thank you for sharing your project details. To make sure our estimate and scope are accurate, could you please confirm the following points?",
+    "",
+  ];
+  questions.forEach((q, idx) => {
+    lines.push(`${idx + 1}. [${q.priority}] ${editedQuestions[q.id] ?? q.question}`);
+  });
+  lines.push("", "Once you reply, we will update the project brief and timeline accordingly.", "", "Best regards,");
+  return lines.join("\n");
 }
 
 export function downloadMarkdownFile(filename: string, content: string): void {

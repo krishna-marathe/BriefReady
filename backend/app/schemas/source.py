@@ -27,3 +27,5 @@ class SourceDocument(BaseModel):
     raw_text: str = Field(..., min_length=1, max_length=20000)
     segments: list[SourceSegment] = Field(default_factory=list)
     privacy_warnings: list[PrivacyWarning] = Field(default_factory=list)
+    detected_language: str | None = Field(default=None, max_length=64)
+    language_note: str | None = Field(default=None, max_length=200)

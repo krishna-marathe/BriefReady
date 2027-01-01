@@ -1,23 +1,35 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
+  Briefcase,
   CheckCircle2,
   ClipboardList,
   FileSearch,
+  HelpCircle,
   Lock,
   MessageSquareMore,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { runLivePreAnalysis } from "@/features/intake/livePreAnalysis";
 import { usePlatformStore } from "@/stores/usePlatformStore";
 
 export function HomePage() {
   const { health, profiles, isLoading, error, loadPlatformStatus } = usePlatformStore();
+  const [demoInput, setDemoInput] = useState(
+    "Build a modern three-page website with a contact form. Add booking if budget allows. No payment gateway. Need it ASAP.",
+  );
+
+  const demoHints = useMemo(
+    () => runLivePreAnalysis(demoInput, profiles, null),
+    [demoInput, profiles],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -196,6 +208,124 @@ export function HomePage() {
                 </p>
               </div>
             )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Interactive Deterministic Preview (Zero LLM Calls) */}
+      <section aria-labelledby="interactive-demo-heading" className="space-y-4">
+        <div>
+          <h2 id="interactive-demo-heading" className="text-xl font-semibold text-slate-900">
+            Interactive Deterministic Preview (Local Hint Demo)
+          </h2>
+          <p className="text-sm text-slate-600">
+            Try editing this illustrative example to see instant local ambiguity and gap hints—no
+            hosted AI call is made on this page.
+          </p>
+        </div>
+        <Card>
+          <CardContent className="pt-5 space-y-3">
+            <div className="flex flex-wrap gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  setDemoInput(
+                    "Build a modern three-page website with a contact form. No payment gateway. Need it ASAP.",
+                  )
+                }
+                className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 hover:bg-slate-100"
+              >
+                Website + Exclusion
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDemoInput(
+                    "Humko ek achha ecommerce website chahiye jaldi, product catalogue aur checkout ke saath.",
+                  )
+                }
+                className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 hover:bg-slate-100"
+              >
+                Hinglish E-commerce
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              value={demoInput}
+              onChange={(e) => setDemoInput(e.target.value)}
+              aria-label="Interactive preview request"
+              className="w-full rounded-md border border-slate-300 p-2.5 text-sm text-slate-900"
+            />
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="font-semibold text-slate-700">
+                Detected vague phrases ({demoHints.vaguePhrases.length}):
+              </span>
+              {demoHints.vaguePhrases.map((v) => (
+                <span
+                  key={v.phrase}
+                  className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-amber-900"
+                >
+                  {v.phrase}
+                </span>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Use Cases & FAQ */}
+      <section className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Users className="h-4 w-4 text-brand-600" aria-hidden="true" />
+              Built for Freelancers &amp; Delivery Teams
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2.5 text-sm text-slate-600">
+            <p className="flex items-start gap-2">
+              <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+              <span>
+                <strong>Freelancers:</strong> Turn messy WhatsApp or email threads into clear
+                confirmed-only briefs before quoting.
+              </span>
+            </p>
+            <p className="flex items-start gap-2">
+              <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden="true" />
+              <span>
+                <strong>Agencies &amp; Tech Leads:</strong> Track client clarifications, scope
+                changes, and acceptance criteria with full source traceability.
+              </span>
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <HelpCircle className="h-4 w-4 text-brand-600" aria-hidden="true" />
+              Frequently Asked Questions
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2.5 text-xs text-slate-600">
+            <div>
+              <p className="font-semibold text-slate-800">
+                Does BriefReady invent missing deadlines or budgets?
+              </p>
+              <p>
+                No. Unspecified items are classified as Missing and marked &ldquo;To be
+                confirmed&rdquo;.
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-slate-800">
+                Are client requests stored on the server?
+              </p>
+              <p>
+                No. Backend processing is stateless; local project saving is strictly opt-in in your
+                browser.
+              </p>
+            </div>
           </CardContent>
         </Card>
       </section>

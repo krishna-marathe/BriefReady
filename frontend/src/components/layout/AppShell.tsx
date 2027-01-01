@@ -1,7 +1,9 @@
-import { FileCheck2, Menu, X } from "lucide-react";
-import { useState } from "react";
+import { FileCheck2, Menu, Moon, Sun, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { cn } from "@/utils/cn";
+
+export const THEME_STORAGE_KEY = "briefready.theme.v1";
 
 const NAV_ITEMS = [
   { to: "/", label: "Overview", end: true },
@@ -12,6 +14,22 @@ const NAV_ITEMS = [
 
 export function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    try {
+      return globalThis.localStorage?.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    try {
+      globalThis.localStorage?.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
@@ -50,6 +68,18 @@ export function AppShell() {
                 {item.label}
               </NavLink>
             ))}
+            <button
+              type="button"
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+              className="ml-2 inline-flex items-center justify-center rounded-md p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
           </nav>
 
           <button
