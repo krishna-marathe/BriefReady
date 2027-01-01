@@ -123,3 +123,10 @@ This document maps BriefReady's **8 core functional modules** and **advanced cap
 | Team collaboration / comments / RBAC | **Excluded** | Tier E |
 | Slack / Notion / Jira / Email integrations | **Excluded** | Tier E |
 | Server-side request history database | **Excluded** | Tier E |
+
+
+## Phase 5D Features (Implemented)
+- **Multi-Project Dashboard**: Opt-in browser storage (`v3` with `v1/v2` migration), create/rename/archive/delete, search/filter/sort, live readiness & clarification metrics.
+- **Requirement Traceability Matrix**: Full provenance table with source/question navigation and formula-safe CSV export.
+- **Acceptance Criteria Suggestions**: Deterministic criteria for confirmed deliverables/features with explicit separation between proposed suggestions and client-confirmed criteria.
+- **Professional Exports & Backup/Restore**: Client-side PDF, Markdown, Plain Text, CSV, and JSON Backup/Restore across Editable Draft, Confirmed-Scope, and Full Audit modes.

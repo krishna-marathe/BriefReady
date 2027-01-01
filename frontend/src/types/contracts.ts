@@ -457,3 +457,25 @@ export interface ProjectVersionSnapshot {
   approval_evidence_ids: string[];
   change_summary: string;
 }
+
+export type AcceptanceConfirmationStatus =
+  | "proposed_suggestion"
+  | "confirmed_from_source"
+  | "client_confirmed";
+
+export interface AcceptanceCriterion {
+  id: string;
+  requirement_id: string;
+  statement: string;
+  verification_method: string;
+  confirmation_status: AcceptanceConfirmationStatus;
+  supporting_evidence: EvidenceSpan[];
+  client_confirmation_note?: string;
+  is_edited?: boolean;
+}
+
+export type ProjectLifecycleState =
+  | "draft"
+  | "clarification_pending"
+  | "reviewed"
+  | "client_approved";

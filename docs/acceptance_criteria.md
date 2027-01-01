@@ -49,3 +49,9 @@ This document defines the verifiable pass/fail criteria required to complete eac
 - **AC-20 (Baseline & Approval Separation)**: User-reviewed baselines are explicitly distinguished from `client_approval_recorded` until separate client approval evidence is recorded.
 - **AC-21 (Semantic Scope Comparison)**: `POST /api/v1/compare-scope` classifies `added`, `modified`, `explicit_removal_requested`, `unchanged`, `duplicate`, `conflicting`, and `unclear` changes without dropping omitted baseline items or inventing prices/hours/dates.
 - **AC-22 (Immutable Version History & Migration)**: Version snapshots (`v1`, `v2`, `v3`, ...) remain immutable, support side-by-side comparison and draft restoration without deleting history, and safely migrate `v1` local drafts to `v2`.
+
+
+## Phase 5D Acceptance Criteria
+- **AC-23 (Multi-Project Dashboard & Consent)**: Users can create, rename, archive, delete (with confirmation), search, filter, and sort projects using real stored counts, gated by explicit local storage opt-in.
+- **AC-24 (Traceability & Acceptance Criteria)**: Requirements link to source citations, deliverables, questions, and versions; CSV exports block formula injection; proposed acceptance criteria stay unconfirmed until client confirmation evidence is recorded.
+- **AC-25 (Professional Exports & Backup/Restore)**: PDF, Markdown, Plain Text, CSV, and JSON backups work client-side across 3 report modes, exclude internal notes by default, never falsely mark unapproved briefs as client-approved, and safely migrate `v1/v2` drafts to `v3`.

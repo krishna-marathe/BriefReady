@@ -1,14 +1,16 @@
 import { create } from "zustand";
-import type {
-  EditedBriefSection,
-  LocalDraft,
-  UserChecklistItem,
+import {
+  CURRENT_DRAFT_SCHEMA_VERSION,
+  type EditedBriefSection,
+  type LocalDraft,
+  type UserChecklistItem,
 } from "@/features/drafts/draftStorage";
 import { analyzeProjectRequest } from "@/services/api/analyze";
 import { ApiClientError } from "@/services/api/client";
 import { compareScopeRequest } from "@/services/api/compareScope";
 import { revalidateProjectRequest } from "@/services/api/revalidate";
 import type {
+  AcceptanceCriterion,
   AnalysisResult,
   ApprovalEvidenceRecord,
   ApprovalStatus,
@@ -34,6 +36,10 @@ export type RequirementFilter =
   | "conditional_optional";
 
 interface WorkspaceState {
+  activeProjectId: string | null;
+  activeProjectName: string;
+  activeClientLabel: string;
+
   rawText: string;
   selectedProfileId: string | null;
   acknowledgeHostedProcessing: boolean;
@@ -67,6 +73,9 @@ interface WorkspaceState {
   scopeComparisonResult: ScopeComparisonResponse | null;
   changeDecisions: Record<string, ApprovalStatus>;
   appliedComparisonTokens: string[];
+
+  acceptanceCriteria: AcceptanceCriterion[];
+  dismissedCriteriaIds: string[];
 
   activeFilter: RequirementFilter;
   categoryFilter: "all" | RequirementCategory;
@@ -119,6 +128,13 @@ interface WorkspaceState {
   recordApprovalEvidence: (record: Omit<ApprovalEvidenceRecord, "id" | "recorded_at_iso">) => void;
   restoreSnapshotAsDraft: (versionNumber: number) => void;
 
+  setActiveProjectMeta: (name: string, clientLabel?: string) => void;
+  generateAcceptanceCriteria: () => void;
+  updateAcceptanceCriterion: (id: string, statement: string, verificationMethod: string) => void;
+  dismissAcceptanceCriterion: (id: string) => void;
+  confirmAcceptanceCriterion: (id: string, clientNote: string) => void;
+  exportCurrentAsDraft: () => LocalDraft;
+
   setActiveFilter: (filter: RequirementFilter) => void;
   setCategoryFilter: (cat: "all" | RequirementCategory) => void;
   setSearchQuery: (q: string) => void;
@@ -128,6 +144,10 @@ interface WorkspaceState {
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
+  activeProjectId: null,
+  activeProjectName: "Untitled Project",
+  activeClientLabel: "",
+
   rawText: "",
   selectedProfileId: null,
   acknowledgeHostedProcessing: false,
@@ -161,6 +181,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   scopeComparisonResult: null,
   changeDecisions: {},
   appliedComparisonTokens: [],
+
+  acceptanceCriteria: [],
+  dismissedCriteriaIds: [],
 
   activeFilter: "all",
   categoryFilter: "all",
@@ -249,6 +272,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         scopeComparisonResult: null,
         changeDecisions: {},
         appliedComparisonTokens: [],
+        acceptanceCriteria: [],
+        dismissedCriteriaIds: [],
         selectedRequirementId: null,
         activeEvidenceKey: null,
         _abortController: null,
@@ -317,6 +342,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       scopeComparisonResult: null,
       changeDecisions: {},
       appliedComparisonTokens: [],
+      acceptanceCriteria: [],
+      dismissedCriteriaIds: [],
+      activeProjectId: null,
+      activeProjectName: "Untitled Project",
+      activeClientLabel: "",
       activeFilter: "all",
       categoryFilter: "all",
       searchQuery: "",
@@ -666,6 +696,103 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       };
     }),
 
+  setActiveProjectMeta: (name, clientLabel) =>
+    set({
+      activeProjectName: name.trim() || "Untitled Project",
+      activeClientLabel: clientLabel?.trim() ?? "",
+    }),
+
+  generateAcceptanceCriteria: () =>
+    set((s) => {
+      if (!s.analysisResult) return {};
+      const existingByReq = new Set(s.acceptanceCriteria.map((c) => c.requirement_id));
+      const generated: AcceptanceCriterion[] = [...s.acceptanceCriteria];
+      for (const req of s.analysisResult.requirements) {
+        if (
+          req.classification !== "confirmed" ||
+          req.scope_direction === "exclusion" ||
+          (req.category !== "deliverable" && req.category !== "feature") ||
+          existingByReq.has(req.id)
+        ) {
+          continue;
+        }
+        const stmt = req.statement.toLowerCase();
+        const method = stmt.includes("form")
+          ? "Manual form submission & validation test"
+          : stmt.includes("page")
+            ? "Responsive browser & link check across desktop/mobile"
+            : "Functional walkthrough & stakeholder sign-off";
+        generated.push({
+          id: `ac_${req.id}`,
+          requirement_id: req.id,
+          statement: `Verify that '${req.statement.replace(/\.$/, "")}' works as specified without regressions.`,
+          verification_method: method,
+          confirmation_status: "proposed_suggestion",
+          supporting_evidence: req.evidence_spans,
+        });
+      }
+      return { acceptanceCriteria: generated };
+    }),
+
+  updateAcceptanceCriterion: (id, statement, verificationMethod) =>
+    set((s) => ({
+      acceptanceCriteria: s.acceptanceCriteria.map((c) =>
+        c.id === id
+          ? { ...c, statement, verification_method: verificationMethod, is_edited: true }
+          : c,
+      ),
+    })),
+
+  dismissAcceptanceCriterion: (id) =>
+    set((s) => ({
+      dismissedCriteriaIds: s.dismissedCriteriaIds.includes(id)
+        ? s.dismissedCriteriaIds
+        : [...s.dismissedCriteriaIds, id],
+    })),
+
+  confirmAcceptanceCriterion: (id, clientNote) =>
+    set((s) => ({
+      acceptanceCriteria: s.acceptanceCriteria.map((c) =>
+        c.id === id && clientNote.trim()
+          ? {
+              ...c,
+              confirmation_status: "client_confirmed",
+              client_confirmation_note: clientNote.trim(),
+            }
+          : c,
+      ),
+    })),
+
+  exportCurrentAsDraft: () => {
+    const s = get();
+    return {
+      id: s.activeProjectId ?? `proj_${Date.now()}`,
+      version: CURRENT_DRAFT_SCHEMA_VERSION,
+      name: s.activeProjectName || "Untitled Project",
+      clientLabel: s.activeClientLabel || undefined,
+      projectCategory: s.analysisResult?.project_context.profile_name,
+      archived: false,
+      savedAtIso: new Date().toISOString(),
+      rawText: s.rawText,
+      selectedProfileId: s.selectedProfileId,
+      analysisResult: s.analysisResult,
+      editedSections: s.editedSections,
+      checklistState: s.checklistState,
+      userChecklistItems: s.userChecklistItems,
+      editedQuestions: s.editedQuestions,
+      customQuestions: s.customQuestions,
+      dismissedQuestionIds: s.dismissedQuestionIds,
+      questionDraftAnswers: s.questionDraftAnswers,
+      clientReplies: s.clientReplies,
+      clarificationHistory: s.clarificationHistory,
+      baselines: s.baselines,
+      versionSnapshots: s.versionSnapshots,
+      approvalRecords: s.approvalRecords,
+      acceptanceCriteria: s.acceptanceCriteria,
+      dismissedCriteriaIds: s.dismissedCriteriaIds,
+    };
+  },
+
   setActiveFilter: (filter) => set({ activeFilter: filter }),
   setCategoryFilter: (cat) => set({ categoryFilter: cat }),
   setSearchQuery: (q) => set({ searchQuery: q }),
@@ -689,6 +816,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       baselines: draft.baselines ?? [],
       versionSnapshots: draft.versionSnapshots ?? [],
       approvalRecords: draft.approvalRecords ?? [],
+      acceptanceCriteria: draft.acceptanceCriteria ?? [],
+      dismissedCriteriaIds: draft.dismissedCriteriaIds ?? [],
+      activeProjectId: draft.id,
+      activeProjectName: draft.name,
+      activeClientLabel: draft.clientLabel ?? "",
       revalidationStatus: "idle",
       revalidationPreview: null,
       revalidationError: null,

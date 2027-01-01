@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { FolderKanban, PlusCircle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AcceptanceCriteriaPanel } from "@/features/acceptance/AcceptanceCriteriaPanel";
 import { AnalysisLoadingAndError } from "@/features/analysis/AnalysisLoadingAndError";
 import { ReadinessCard } from "@/features/analysis/ReadinessCard";
 import { RisksPanel } from "@/features/analysis/RisksPanel";
 import { BriefEditorPanel } from "@/features/brief/BriefEditorPanel";
 import { ChecklistPanel } from "@/features/checklist/ChecklistPanel";
+import { ProjectsDashboardPanel } from "@/features/dashboard/ProjectsDashboardPanel";
 import { DraftsDrawer } from "@/features/drafts/DraftsDrawer";
 import { OriginalSourcePanel } from "@/features/evidence/OriginalSourcePanel";
+import { ExportBackupPanel } from "@/features/export/ExportBackupPanel";
 import { IntakePanel } from "@/features/intake/IntakePanel";
 import { ClarificationHistoryPanel } from "@/features/questions/ClarificationHistoryPanel";
 import { ClarificationReplyPanel } from "@/features/questions/ClarificationReplyPanel";
@@ -16,15 +19,25 @@ import { RequirementsReviewPanel } from "@/features/requirements/RequirementsRev
 import { ApprovalEvidencePanel } from "@/features/scope/ApprovalEvidencePanel";
 import { ScopeChangesPanel } from "@/features/scope/ScopeChangesPanel";
 import { VersionHistoryPanel } from "@/features/scope/VersionHistoryPanel";
+import { TraceabilityMatrixPanel } from "@/features/traceability/TraceabilityMatrixPanel";
 import { usePlatformStore } from "@/stores/usePlatformStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 
-type OutputTab = "brief" | "checklist" | "questions" | "clarify" | "scope";
+type OutputTab =
+  | "brief"
+  | "checklist"
+  | "questions"
+  | "clarify"
+  | "scope"
+  | "traceability"
+  | "acceptance"
+  | "export";
 
 export function WorkspacePage() {
   const { profiles, loadPlatformStatus } = usePlatformStore();
-  const { analysisResult, resetWorkspace } = useWorkspaceStore();
+  const { analysisResult, activeProjectName, resetWorkspace } = useWorkspaceStore();
   const [activeTab, setActiveTab] = useState<OutputTab>("brief");
+  const [showDashboard, setShowDashboard] = useState(false);
 
   useEffect(() => {
     if (profiles.length === 0) {
@@ -41,155 +54,206 @@ export function WorkspacePage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Project Brief Review Workspace
+            {showDashboard
+              ? "Projects Dashboard"
+              : analysisResult
+                ? activeProjectName
+                : "Project Brief Review Workspace"}
           </h1>
           <p className="text-sm text-slate-600">
-            {analysisResult
-              ? `Detected type: ${analysisResult.project_context.profile_name} · ${analysisResult.readiness.level}`
-              : "Paste a client request to extract verified requirements, gaps, and questions."}
+            {showDashboard
+              ? "Manage opt-in local projects, readiness, versions, and JSON backups."
+              : analysisResult
+                ? `Detected type: ${analysisResult.project_context.profile_name} · ${analysisResult.readiness.level}`
+                : "Paste a client request to extract verified requirements, gaps, and questions."}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={showDashboard ? "default" : "outline"}
+            size="sm"
+            onClick={() => setShowDashboard((v) => !v)}
+          >
+            <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
+            {showDashboard ? "Back to Review" : "Projects Dashboard"}
+          </Button>
           <DraftsDrawer />
-          {analysisResult && (
-            <Button type="button" variant="outline" size="sm" onClick={resetWorkspace}>
+          {analysisResult && !showDashboard && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                resetWorkspace();
+                setShowDashboard(false);
+              }}
+            >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              New Review
+            </Button>
+          )}
+          {showDashboard && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                resetWorkspace();
+                setShowDashboard(false);
+              }}
+            >
+              <PlusCircle className="h-3.5 w-3.5" aria-hidden="true" />
               New Review
             </Button>
           )}
         </div>
       </div>
 
-      {!analysisResult && <IntakePanel profiles={profiles} />}
+      {showDashboard ? (
+        <ProjectsDashboardPanel
+          profiles={profiles}
+          onOpenProject={() => setShowDashboard(false)}
+          onStartNewReview={() => setShowDashboard(false)}
+        />
+      ) : (
+        <>
+          {!analysisResult && <IntakePanel profiles={profiles} />}
 
-      <AnalysisLoadingAndError />
+          <AnalysisLoadingAndError />
 
-      {analysisResult && (
-        <div className="space-y-6">
-          {/* Summary KPI strip */}
-          <section
-            aria-label="Analysis summary counts"
-            className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:hidden"
-          >
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3.5">
-              <p className="text-xs font-medium text-emerald-800">Confirmed</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-900">
-                {analysisResult.readiness.confirmed_count}
+          {analysisResult && (
+            <div className="space-y-6">
+              {/* Summary KPI strip */}
+              <section
+                aria-label="Analysis summary counts"
+                className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:hidden"
+              >
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3.5">
+                  <p className="text-xs font-medium text-emerald-800">Confirmed</p>
+                  <p className="mt-1 text-2xl font-bold text-emerald-900">
+                    {analysisResult.readiness.confirmed_count}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
+                  <p className="text-xs font-medium text-amber-800">Unclear</p>
+                  <p className="mt-1 text-2xl font-bold text-amber-900">
+                    {analysisResult.readiness.unclear_count}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3.5">
+                  <p className="text-xs font-medium text-rose-800">Missing Decisions</p>
+                  <p className="mt-1 text-2xl font-bold text-rose-900">
+                    {analysisResult.readiness.missing_count}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-3.5">
+                  <p className="text-xs font-medium text-slate-600">Critical (P1) Questions</p>
+                  <p className="mt-1 text-2xl font-bold text-slate-900">
+                    {analysisResult.readiness.p1_blocker_count}
+                  </p>
+                </div>
+              </section>
+
+              <p className="rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-600 print:hidden">
+                {analysisResult.processing_notice} · {analysisResult.readiness.summary}
+                {analysisResult.validation_audit.candidates_rejected > 0 &&
+                  ` (${analysisResult.validation_audit.candidates_rejected} ungrounded candidate(s) rejected by evidence gate.)`}
               </p>
-            </div>
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5">
-              <p className="text-xs font-medium text-amber-800">Unclear</p>
-              <p className="mt-1 text-2xl font-bold text-amber-900">
-                {analysisResult.readiness.unclear_count}
-              </p>
-            </div>
-            <div className="rounded-lg border border-rose-200 bg-rose-50 p-3.5">
-              <p className="text-xs font-medium text-rose-800">Missing Decisions</p>
-              <p className="mt-1 text-2xl font-bold text-rose-900">
-                {analysisResult.readiness.missing_count}
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-white p-3.5">
-              <p className="text-xs font-medium text-slate-600">Critical (P1) Questions</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">
-                {analysisResult.readiness.p1_blocker_count}
-              </p>
-            </div>
-          </section>
 
-          <p className="rounded-md border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-600 print:hidden">
-            {analysisResult.processing_notice} · {analysisResult.readiness.summary}
-            {analysisResult.validation_audit.candidates_rejected > 0 &&
-              ` (${analysisResult.validation_audit.candidates_rejected} ungrounded candidate(s) rejected by evidence gate.)`}
-          </p>
-
-          {/* Main 3-column desktop / stacked mobile layout */}
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-4 print:hidden">
-              <OriginalSourcePanel
-                sourceDocument={analysisResult.source_document}
-                requirements={analysisResult.requirements}
-              />
-            </div>
-
-            <div className="lg:col-span-4 print:hidden">
-              <RequirementsReviewPanel analysis={analysisResult} />
-            </div>
-
-            <div className="lg:col-span-4 print:col-span-12">
-              <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
-                <div
-                  role="tablist"
-                  aria-label="Output workspace tabs"
-                  className="flex border-b border-slate-200 px-3 pt-2 print:hidden"
-                >
-                  {(
-                    [
-                      { id: "brief", label: "Project Brief" },
-                      {
-                        id: "checklist",
-                        label: `Deliverables (${analysisResult.deliverables_checklist.length})`,
-                      },
-                      {
-                        id: "questions",
-                        label: `Questions (${analysisResult.questions.length})`,
-                      },
-                      {
-                        id: "clarify",
-                        label: "Replies & History",
-                      },
-                      {
-                        id: "scope",
-                        label: "Scope & Versions",
-                      },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === tab.id}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`border-b-2 px-3 py-2.5 text-xs font-semibold transition-colors ${
-                        activeTab === tab.id
-                          ? "border-brand-600 text-brand-700"
-                          : "border-transparent text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+              {/* Main 3-column desktop / stacked mobile layout */}
+              <div className="grid gap-6 lg:grid-cols-12">
+                <div className="space-y-6 lg:col-span-4 print:hidden">
+                  <OriginalSourcePanel
+                    sourceDocument={analysisResult.source_document}
+                    requirements={analysisResult.requirements}
+                  />
                 </div>
 
-                <div className="p-4" role="tabpanel">
-                  {activeTab === "brief" && <BriefEditorPanel analysis={analysisResult} />}
-                  {activeTab === "checklist" && <ChecklistPanel analysis={analysisResult} />}
-                  {activeTab === "questions" && <QuestionsPanel analysis={analysisResult} />}
-                  {activeTab === "clarify" && (
-                    <div className="space-y-6">
-                      <ClarificationReplyPanel analysis={analysisResult} />
-                      <ClarificationHistoryPanel />
+                <div className="lg:col-span-4 print:hidden">
+                  <RequirementsReviewPanel analysis={analysisResult} />
+                </div>
+
+                <div className="lg:col-span-4 print:col-span-12">
+                  <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div
+                      role="tablist"
+                      aria-label="Output workspace tabs"
+                      className="flex flex-wrap gap-1 border-b border-slate-200 px-3 pt-2 print:hidden"
+                    >
+                      {(
+                        [
+                          { id: "brief", label: "Project Brief" },
+                          {
+                            id: "checklist",
+                            label: `Deliverables (${analysisResult.deliverables_checklist.length})`,
+                          },
+                          {
+                            id: "questions",
+                            label: `Questions (${analysisResult.questions.length})`,
+                          },
+                          { id: "clarify", label: "Replies & History" },
+                          { id: "scope", label: "Scope & Versions" },
+                          { id: "traceability", label: "Traceability" },
+                          { id: "acceptance", label: "Acceptance" },
+                          { id: "export", label: "Export & Backup" },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={activeTab === tab.id}
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`border-b-2 px-2.5 py-2 text-xs font-semibold transition-colors ${
+                            activeTab === tab.id
+                              ? "border-brand-600 text-brand-700"
+                              : "border-transparent text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
                     </div>
-                  )}
-                  {activeTab === "scope" && (
-                    <div className="space-y-6">
-                      <ScopeChangesPanel />
-                      <ApprovalEvidencePanel />
-                      <VersionHistoryPanel />
+
+                    <div className="p-4" role="tabpanel">
+                      {activeTab === "brief" && <BriefEditorPanel analysis={analysisResult} />}
+                      {activeTab === "checklist" && <ChecklistPanel analysis={analysisResult} />}
+                      {activeTab === "questions" && <QuestionsPanel analysis={analysisResult} />}
+                      {activeTab === "clarify" && (
+                        <div className="space-y-6">
+                          <ClarificationReplyPanel analysis={analysisResult} />
+                          <ClarificationHistoryPanel />
+                        </div>
+                      )}
+                      {activeTab === "scope" && (
+                        <div className="space-y-6">
+                          <ScopeChangesPanel />
+                          <ApprovalEvidencePanel />
+                          <VersionHistoryPanel />
+                        </div>
+                      )}
+                      {activeTab === "traceability" && (
+                        <TraceabilityMatrixPanel
+                          analysis={analysisResult}
+                          onJumpToQuestions={() => setActiveTab("questions")}
+                        />
+                      )}
+                      {activeTab === "acceptance" && <AcceptanceCriteriaPanel />}
+                      {activeTab === "export" && <ExportBackupPanel />}
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Phase 5A: Explainable Readiness & Project Risk Analysis */}
-          <div className="space-y-6 print:hidden">
-            <ReadinessCard readiness={analysisResult.readiness} />
-            <RisksPanel risks={analysisResult.risks ?? []} />
-          </div>
-        </div>
+              {/* Phase 5A: Explainable Readiness & Project Risk Analysis */}
+              <div className="space-y-6 print:hidden">
+                <ReadinessCard readiness={analysisResult.readiness} />
+                <RisksPanel risks={analysisResult.risks ?? []} />
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
