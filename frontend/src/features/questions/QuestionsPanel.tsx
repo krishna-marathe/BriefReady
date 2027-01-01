@@ -40,6 +40,7 @@ export function QuestionsPanel({ analysis }: QuestionsPanelProps) {
     customQuestions,
     dismissedQuestionIds,
     questionDraftAnswers,
+    highlightedQuestionId,
     updateQuestionText,
     toggleQuestionSelect,
     addCustomQuestion,
@@ -94,8 +95,16 @@ export function QuestionsPanel({ analysis }: QuestionsPanelProps) {
     const draftAnswer = questionDraftAnswers[q.id] ?? "";
     const suggestions = getSuggestedOptions(currentText);
 
+    const isHighlighted = highlightedQuestionId === q.id;
+
     return (
-      <li key={q.id} className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2.5">
+      <li
+        key={q.id}
+        id={`question-card-${q.id}`}
+        className={`rounded-lg border bg-white p-3.5 space-y-2.5 ${
+          isHighlighted ? "border-brand-600 ring-2 ring-brand-600/20" : "border-slate-200"
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <input

@@ -206,6 +206,7 @@ export interface AnalysisRequest {
   profile_id?: string | null;
   acknowledge_hosted_processing?: boolean;
   confirm_relevance?: boolean;
+  check_config?: ProjectCheckConfig | null;
 }
 
 export interface ValidationAudit {
@@ -313,6 +314,7 @@ export interface RevalidationRequest {
   previous_analysis: AnalysisResult;
   client_replies: ClientReplyRecord[];
   acknowledge_hosted_processing: boolean;
+  check_config?: ProjectCheckConfig | null;
 }
 
 export interface RequirementTransition {
@@ -481,3 +483,50 @@ export type ProjectLifecycleState =
   | "clarification_pending"
   | "reviewed"
   | "client_approved";
+
+export interface CustomCheckInput {
+  key: string;
+  label: string;
+  description: string;
+  priority: PriorityLevel;
+}
+
+export interface ProjectCheckConfig {
+  enabled_checks: string[];
+  disabled_checks: string[];
+  custom_checks: CustomCheckInput[];
+}
+
+export interface ProfileSwitchPreviewRequest {
+  previous_analysis: AnalysisResult;
+  target_profile_id: string;
+  check_config?: ProjectCheckConfig | null;
+}
+
+export interface ProfileSwitchPreviewResponse {
+  request_id: string;
+  previous_profile_id: string;
+  target_profile_id: string;
+  target_profile_name: string;
+  added_missing_decisions: MissingDecision[];
+  removed_missing_decisions: MissingDecision[];
+  added_questions: ClarificationQuestion[];
+  removed_questions: ClarificationQuestion[];
+  previous_readiness_score: number;
+  proposed_readiness_score: number;
+  previous_risk_count: number;
+  proposed_risk_count: number;
+  confirmed_requirements_preserved: number;
+  proposed_analysis: AnalysisResult;
+}
+
+export interface InlineClarificationDraft {
+  targetId: string;
+  targetType: "requirement" | "missing_decision" | "risk";
+  answerText: string;
+  sourceType: ReplySourceType;
+  replyDate: string;
+  supportingEvidence: string;
+  status: "draft" | "pending_verification";
+  updatedAtIso: string;
+}

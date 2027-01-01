@@ -1,5 +1,309 @@
 import type { ProjectProfile } from "@/types/contracts";
 
+export type InputQualityStatus = "valid" | "warning" | "invalid";
+
+export interface InputQualityReport {
+  status: InputQualityStatus;
+  category:
+    | "empty"
+    | "too_short"
+    | "repeated_characters"
+    | "placeholder_text"
+    | "greeting_only"
+    | "keyboard_mash"
+    | "insufficient_context"
+    | "brief_request"
+    | "valid";
+  message: string | null;
+  suggestion: string | null;
+}
+
+const TECH_ALLOWLIST = new Set([
+  "https",
+  "http",
+  "localhost",
+  "postgresql",
+  "graphql",
+  "html",
+  "css",
+  "scss",
+  "jsx",
+  "tsx",
+  "pdf",
+  "docx",
+  "api",
+  "sdk",
+  "jwt",
+  "oauth",
+  "mvp",
+  "ui",
+  "ux",
+  "ios",
+  "crm",
+  "erp",
+  "saas",
+  "b2b",
+  "b2c",
+  "cms",
+  "lms",
+  "pos",
+  "sso",
+  "crud",
+  "rbac",
+  "sql",
+  "nosql",
+  "grpc",
+  "nextjs",
+  "fastapi",
+  "typescript",
+  "javascript",
+]);
+
+const PLACEHOLDER_EXACT = new Set([
+  "test",
+  "testing",
+  "testing 123",
+  "test 123",
+  "sample",
+  "sample text",
+  "placeholder",
+  "insert text here",
+  "enter text here",
+  "todo",
+  "tbd",
+  "foo bar",
+  "foobar",
+  "asdf",
+  "12345",
+  "123456",
+  "none",
+  "n/a",
+  "na",
+]);
+
+const GREETING_WORDS = new Set([
+  "hi",
+  "hello",
+  "hey",
+  "helo",
+  "hii",
+  "hiii",
+  "good",
+  "morning",
+  "afternoon",
+  "evening",
+  "night",
+  "namaste",
+  "namaskar",
+  "greetings",
+  "sir",
+  "madam",
+  "team",
+  "there",
+  "how",
+  "are",
+  "you",
+  "bro",
+  "dear",
+]);
+
+const KEYBOARD_RUNS = ["qwerty", "asdfg", "zxcvb", "qwertz", "azerty", "asdfjkl", "hjkl", "yuiop"];
+
+const PROJECT_HINT_WORDS = [
+  "build",
+  "create",
+  "develop",
+  "design",
+  "make",
+  "need",
+  "want",
+  "website",
+  "web",
+  "app",
+  "application",
+  "store",
+  "shop",
+  "ecommerce",
+  "e-commerce",
+  "page",
+  "portal",
+  "dashboard",
+  "logo",
+  "brand",
+  "software",
+  "api",
+  "script",
+  "campaign",
+  "redesign",
+  "feature",
+  "booking",
+  "project",
+  "platform",
+  "system",
+  "mvp",
+  "mobile",
+  "ios",
+  "android",
+  "saas",
+  "crm",
+  "erp",
+  "cms",
+  "lms",
+  "pos",
+  "sso",
+  "chatbot",
+  "landing",
+  "storefront",
+  "chahiye",
+  "banana",
+  "banwana",
+  "banvani",
+  "karwana",
+  "banao",
+  "dukaan",
+  "वेबसाइट",
+  "अॅप",
+  "ॲप",
+  "बनवा",
+  "बनवायची",
+  "हवी",
+  "पाहिजे",
+  "डिझाइन",
+  "डिजाइन",
+  "लोगो",
+  "दुकान",
+  "प्रोजेक्ट",
+  "सॉफ्टवेअर",
+  "पोर्टल",
+];
+
+function isAsciiText(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) > 127) return false;
+  }
+  return true;
+}
+
+function hasProjectHint(stripped: string, lowered: string): boolean {
+  for (const hint of PROJECT_HINT_WORDS) {
+    if (isAsciiText(hint)) {
+      const re = new RegExp(`\\b${hint.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")}\\b`, "i");
+      if (re.test(lowered)) return true;
+    } else if (stripped.includes(hint)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Lightweight deterministic input quality check.
+ * Blocks clearly invalid input locally before calling hosted AI, while treating
+ * uncertain cases (e.g., unfamiliar languages, project names, brief requests) as warnings.
+ */
+export function evaluateInputQuality(rawText: string): InputQualityReport {
+  const stripped = rawText.trim();
+  if (!stripped) {
+    return {
+      status: "invalid",
+      category: "empty",
+      message: "Project request cannot be empty or whitespace-only.",
+      suggestion:
+        "Paste the client's email, chat message, or project notes describing what needs to be built.",
+    };
+  }
+
+  const words = stripped.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const wordCount = words.length;
+  if (stripped.length < 5 || wordCount === 0) {
+    return {
+      status: "invalid",
+      category: "too_short",
+      message: "Project request is too short to contain meaningful text.",
+      suggestion: "Describe at least the deliverable or goal (e.g., 'Build a 3-page website').",
+    };
+  }
+
+  const lowered = stripped.toLowerCase();
+  const compactNoSpace = lowered.replace(/\s+/g, "");
+  const uniqueChars = new Set(compactNoSpace).size;
+  if (/(.)\1{14,}/.test(stripped) || (compactNoSpace.length >= 8 && uniqueChars <= 2)) {
+    return {
+      status: "invalid",
+      category: "repeated_characters",
+      message: "Input appears to contain meaningless repeated characters.",
+      suggestion: "Replace repeated characters with an actual client project request.",
+    };
+  }
+
+  if (wordCount >= 8 && new Set(words.map((w) => w.toLowerCase())).size <= 1) {
+    return {
+      status: "invalid",
+      category: "placeholder_text",
+      message: "Input appears to be repetitive placeholder text.",
+      suggestion: "Paste a real project description instead of repeated placeholder words.",
+    };
+  }
+
+  const normalizedPhrase = words.map((w) => w.toLowerCase()).join(" ");
+  if ((wordCount <= 6 && PLACEHOLDER_EXACT.has(normalizedPhrase)) || lowered.startsWith("lorem ipsum")) {
+    return {
+      status: "invalid",
+      category: "placeholder_text",
+      message: "Input appears to be placeholder or test text without project requirements.",
+      suggestion: "Replace placeholder text with actual client deliverables, features, or goals.",
+    };
+  }
+
+  const hasHint = hasProjectHint(stripped, lowered);
+  if (!hasHint && wordCount <= 6 && words.every((w) => GREETING_WORDS.has(w.toLowerCase()))) {
+    return {
+      status: "invalid",
+      category: "greeting_only",
+      message: "Input looks like a greeting without any project requirements.",
+      suggestion: "Add what the client wants built, designed, or delivered after the greeting.",
+    };
+  }
+
+  const isAscii = isAsciiText(stripped);
+  if (!hasHint && isAscii) {
+    const compactLetters = lowered.replace(/[^a-z]/g, "");
+    const isRun = wordCount <= 4 && KEYBOARD_RUNS.some((r) => compactLetters.includes(r));
+    const isConsonantMash =
+      wordCount <= 3 &&
+      words.some((w) => !TECH_ALLOWLIST.has(w.toLowerCase()) && /^[bcdfghjklmnpqrstvwxz]{7,}$/i.test(w));
+    if (isRun || isConsonantMash) {
+      return {
+        status: "invalid",
+        category: "keyboard_mash",
+        message: "Input looks like accidental keyboard typing rather than a project request.",
+        suggestion: "Enter a valid project description in any language.",
+      };
+    }
+  }
+
+  if (!hasHint) {
+    return {
+      status: "warning",
+      category: "insufficient_context",
+      message: "This text does not clearly mention a deliverable or build request.",
+      suggestion:
+        "If this is a project name or another language, you can still analyze it after confirming relevance.",
+    };
+  }
+
+  if (wordCount < 6) {
+    return {
+      status: "warning",
+      category: "brief_request",
+      message: "Very brief request — key project decisions may be missing.",
+      suggestion: "You can analyze now, or add features, timeline, or budget if known.",
+    };
+  }
+
+  return { status: "valid", category: "valid", message: null, suggestion: null };
+}
+
 export interface LiveHintSignal {
   category: "ambiguity" | "date" | "constraint" | "responsibility";
   phrase: string;

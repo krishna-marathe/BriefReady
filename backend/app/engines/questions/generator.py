@@ -46,6 +46,15 @@ _FIELD_QUESTION_TEMPLATES: dict[str, str] = {
     "revision_rounds": (
         "How many feedback/revision rounds should be included, and who is the final approver?"
     ),
+    "maintenance_support": (
+        "What post-launch maintenance, bug-fix window, or ongoing support SLA is expected?"
+    ),
+    "accessibility": (
+        "Are there specific accessibility requirements (e.g., WCAG 2.1 AA or keyboard navigation)?"
+    ),
+    "deployment_responsibility": (
+        "Who will handle production deployment, environment configuration, and final handover?"
+    ),
 }
 
 

@@ -8,6 +8,7 @@ import {
 import { analyzeProjectRequest } from "@/services/api/analyze";
 import { ApiClientError } from "@/services/api/client";
 import { compareScopeRequest } from "@/services/api/compareScope";
+import { previewProfileSwitchRequest } from "@/services/api/profiles";
 import { revalidateProjectRequest } from "@/services/api/revalidate";
 import type {
   AcceptanceCriterion,
@@ -19,8 +20,11 @@ import type {
   ClientReplyRecord,
   EvidenceSpan,
   FollowUpMessage,
+  InlineClarificationDraft,
   PriorityLevel,
+  ProfileSwitchPreviewResponse,
   ProjectBaseline,
+  ProjectCheckConfig,
   ProjectVersionSnapshot,
   RequirementCategory,
   RevalidationPreviewResponse,
@@ -82,6 +86,15 @@ interface WorkspaceState {
   searchQuery: string;
   selectedRequirementId: string | null;
   activeEvidenceKey: string | null;
+  highlightedRiskId: string | null;
+  highlightedQuestionId: string | null;
+
+  checkConfig: ProjectCheckConfig;
+  inlineClarificationDrafts: Record<string, InlineClarificationDraft>;
+
+  profileSwitchStatus: "idle" | "loading" | "preview" | "error";
+  profileSwitchError: ApiClientError | null;
+  profileSwitchPreview: ProfileSwitchPreviewResponse | null;
 
   _abortController: AbortController | null;
   _requestSeq: number;
@@ -139,6 +152,31 @@ interface WorkspaceState {
   setCategoryFilter: (cat: "all" | RequirementCategory) => void;
   setSearchQuery: (q: string) => void;
   selectRequirementEvidence: (reqId: string | null, span?: EvidenceSpan | null) => void;
+  setHighlightedRiskId: (riskId: string | null) => void;
+  setHighlightedQuestionId: (qId: string | null) => void;
+
+  toggleOptionalCheck: (key: string, currentlyEnabled: boolean) => void;
+  addCustomCheck: (label: string, description: string, priority: PriorityLevel) => void;
+  removeCustomCheck: (key: string) => void;
+  resetCheckConfigToDefaults: () => void;
+
+  saveInlineClarificationDraft: (draft: InlineClarificationDraft) => void;
+  clearInlineClarificationDraft: (targetId: string) => void;
+  submitInlineClarification: (params: {
+    targetId: string;
+    targetType: "requirement" | "missing_decision" | "risk";
+    answerText: string;
+    sourceType: ClientReplyRecord["source_type"];
+    replyDate: string;
+    supportingEvidence?: string;
+    relatedQuestionIds?: string[];
+    acknowledgeHostedProcessing: boolean;
+  }) => Promise<void>;
+
+  previewProfileSwitch: (targetProfileId: string, customCheckConfig?: ProjectCheckConfig) => Promise<void>;
+  applyProfileSwitchPreview: () => void;
+  cancelProfileSwitchPreview: () => void;
+  reanalyzeWithNewProfile: (targetProfileId: string) => Promise<void>;
 
   loadDraft: (draft: LocalDraft) => void;
 }
@@ -190,6 +228,19 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   searchQuery: "",
   selectedRequirementId: null,
   activeEvidenceKey: null,
+  highlightedRiskId: null,
+  highlightedQuestionId: null,
+
+  checkConfig: {
+    enabled_checks: [],
+    disabled_checks: [],
+    custom_checks: [],
+  },
+  inlineClarificationDrafts: {},
+
+  profileSwitchStatus: "idle",
+  profileSwitchError: null,
+  profileSwitchPreview: null,
 
   _abortController: null,
   _requestSeq: 0,
@@ -219,12 +270,17 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     });
 
     try {
+      const hasCustomConfig =
+        state.checkConfig.enabled_checks.length > 0 ||
+        state.checkConfig.disabled_checks.length > 0 ||
+        state.checkConfig.custom_checks.length > 0;
       const result = await analyzeProjectRequest(
         {
           raw_text: state.rawText,
           profile_id: state.selectedProfileId,
           acknowledge_hosted_processing: state.acknowledgeHostedProcessing,
           confirm_relevance: confirmRel,
+          check_config: hasCustomConfig ? state.checkConfig : undefined,
         },
         { signal: controller.signal },
       );
@@ -453,10 +509,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const baseRequestId = state.analysisResult.request_id;
     set({ revalidationStatus: "loading", revalidationError: null });
     try {
+      const hasCustomConfig =
+        state.checkConfig.enabled_checks.length > 0 ||
+        state.checkConfig.disabled_checks.length > 0 ||
+        state.checkConfig.custom_checks.length > 0;
       const preview = await revalidateProjectRequest({
         previous_analysis: state.analysisResult,
         client_replies: [reply],
         acknowledge_hosted_processing: acknowledgeHostedProcessing,
+        check_config: hasCustomConfig ? state.checkConfig : undefined,
       });
       // Stale check: ensure workspace still holds the same analysis baseline
       if (get().analysisResult?.request_id !== baseRequestId) {
@@ -505,6 +566,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         revalidationStatus: "idle",
         revalidationPreview: null,
         revalidationError: null,
+        inlineClarificationDrafts: {},
         appliedRevalidationTokens: [...s.appliedRevalidationTokens, preview.revalidation_token],
         clarificationHistory: [...s.clarificationHistory, entry],
         versionSnapshots: [
@@ -796,6 +858,279 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   setActiveFilter: (filter) => set({ activeFilter: filter }),
   setCategoryFilter: (cat) => set({ categoryFilter: cat }),
   setSearchQuery: (q) => set({ searchQuery: q }),
+  setHighlightedRiskId: (riskId) => set({ highlightedRiskId: riskId }),
+  setHighlightedQuestionId: (qId) => set({ highlightedQuestionId: qId }),
+
+  toggleOptionalCheck: (key, currentlyEnabled) =>
+    set((s) => {
+      const enabled = new Set(s.checkConfig.enabled_checks);
+      const disabled = new Set(s.checkConfig.disabled_checks);
+      if (currentlyEnabled) {
+        enabled.delete(key);
+        disabled.add(key);
+      } else {
+        disabled.delete(key);
+        enabled.add(key);
+      }
+      return {
+        checkConfig: {
+          ...s.checkConfig,
+          enabled_checks: Array.from(enabled),
+          disabled_checks: Array.from(disabled),
+        },
+      };
+    }),
+
+  addCustomCheck: (label, description, priority) =>
+    set((s) => {
+      const cleanKey = label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 48);
+      const finalKey = /^[a-z]/.test(cleanKey) ? cleanKey : `custom_${cleanKey || "check"}`;
+      if (s.checkConfig.custom_checks.some((c) => c.key === finalKey)) {
+        return s;
+      }
+      return {
+        checkConfig: {
+          ...s.checkConfig,
+          custom_checks: [
+            ...s.checkConfig.custom_checks,
+            { key: finalKey, label: label.trim(), description: description.trim(), priority },
+          ],
+        },
+      };
+    }),
+
+  removeCustomCheck: (key) =>
+    set((s) => ({
+      checkConfig: {
+        ...s.checkConfig,
+        custom_checks: s.checkConfig.custom_checks.filter((c) => c.key !== key),
+      },
+    })),
+
+  resetCheckConfigToDefaults: () =>
+    set({
+      checkConfig: { enabled_checks: [], disabled_checks: [], custom_checks: [] },
+    }),
+
+  saveInlineClarificationDraft: (draft) =>
+    set((s) => ({
+      inlineClarificationDrafts: {
+        ...s.inlineClarificationDrafts,
+        [draft.targetId]: draft,
+      },
+    })),
+
+  clearInlineClarificationDraft: (targetId) =>
+    set((s) => {
+      const next = { ...s.inlineClarificationDrafts };
+      delete next[targetId];
+      return { inlineClarificationDrafts: next };
+    }),
+
+  submitInlineClarification: async ({
+    targetId,
+    targetType,
+    answerText,
+    sourceType,
+    replyDate,
+    supportingEvidence,
+    relatedQuestionIds,
+    acknowledgeHostedProcessing,
+  }) => {
+    const trimmedAnswer = answerText.trim();
+    const trimmedEvidence = supportingEvidence?.trim() ?? "";
+    const combinedReply =
+      trimmedEvidence && !trimmedAnswer.includes(trimmedEvidence)
+        ? `${trimmedAnswer}\nSupporting evidence: "${trimmedEvidence}"`
+        : trimmedAnswer;
+
+    const replyRecord: ClientReplyRecord = {
+      id: `reply_inline_${Date.now()}`,
+      reply_text: combinedReply,
+      source_type: sourceType,
+      reply_date: replyDate,
+      related_question_ids: relatedQuestionIds ?? [],
+    };
+
+    set((s) => ({
+      inlineClarificationDrafts: {
+        ...s.inlineClarificationDrafts,
+        [targetId]: {
+          targetId,
+          targetType,
+          answerText: trimmedAnswer,
+          sourceType,
+          replyDate,
+          supportingEvidence: trimmedEvidence,
+          status: "pending_verification",
+          updatedAtIso: new Date().toISOString(),
+        },
+      },
+    }));
+
+    await get().submitRevalidation({
+      reply: replyRecord,
+      acknowledgeHostedProcessing,
+    });
+  },
+
+  previewProfileSwitch: async (targetProfileId, customCheckConfig) => {
+    const state = get();
+    if (!state.analysisResult) return;
+    const cfg = customCheckConfig ?? state.checkConfig;
+    set({ profileSwitchStatus: "loading", profileSwitchError: null });
+    try {
+      const preview = await previewProfileSwitchRequest({
+        previous_analysis: state.analysisResult,
+        target_profile_id: targetProfileId,
+        check_config: cfg,
+      });
+      set({
+        profileSwitchStatus: "preview",
+        profileSwitchError: null,
+        profileSwitchPreview: preview,
+      });
+    } catch (err) {
+      const apiErr =
+        err instanceof ApiClientError
+          ? err
+          : new ApiClientError({
+              code: "PROFILE_PREVIEW_FAILED",
+              message: "Failed to preview profile switch.",
+              status: 0,
+              retryable: true,
+            });
+      set({
+        profileSwitchStatus: "error",
+        profileSwitchError: apiErr,
+      });
+    }
+  },
+
+  applyProfileSwitchPreview: () => {
+    const state = get();
+    const preview = state.profileSwitchPreview;
+    if (!preview) return;
+    const nextSnapNum = (state.versionSnapshots[state.versionSnapshots.length - 1]?.version_number ?? 1) + 1;
+    set({
+      analysisResult: preview.proposed_analysis,
+      selectedProfileId: preview.target_profile_id,
+      profileSwitchStatus: "idle",
+      profileSwitchPreview: null,
+      profileSwitchError: null,
+      versionSnapshots: [
+        ...state.versionSnapshots,
+        {
+          version_number: nextSnapNum,
+          version_label: `v${nextSnapNum} - Profile switched (${preview.target_profile_name})`,
+          created_at_iso: new Date().toISOString(),
+          snapshot_type: "restored_draft",
+          analysis: preview.proposed_analysis,
+          is_user_reviewed: true,
+          is_client_approved: false,
+          approval_evidence_ids: [],
+          change_summary: `Switched profile to ${preview.target_profile_name} while preserving verified evidence and manual edits.`,
+        },
+      ],
+    });
+  },
+
+  cancelProfileSwitchPreview: () =>
+    set({
+      profileSwitchStatus: "idle",
+      profileSwitchError: null,
+      profileSwitchPreview: null,
+    }),
+
+  reanalyzeWithNewProfile: async (targetProfileId) => {
+    const state = get();
+    if (!state.analysisResult || state.status === "loading") return;
+    const preservedReplies = state.clientReplies;
+    const preservedHistory = state.clarificationHistory;
+    const preservedEdits = state.editedSections;
+    const preservedBaselines = state.baselines;
+    const preservedSnapshots = state.versionSnapshots;
+    const preservedApprovals = state.approvalRecords;
+
+    state._abortController?.abort();
+    const controller = new AbortController();
+    const seq = state._requestSeq + 1;
+
+    set({
+      selectedProfileId: targetProfileId,
+      profileSwitchStatus: "loading",
+      profileSwitchError: null,
+      _abortController: controller,
+      _requestSeq: seq,
+    });
+
+    try {
+      const hasCustomConfig =
+        state.checkConfig.enabled_checks.length > 0 ||
+        state.checkConfig.disabled_checks.length > 0 ||
+        state.checkConfig.custom_checks.length > 0;
+      const result = await analyzeProjectRequest(
+        {
+          raw_text: state.analysisResult.source_document.raw_text,
+          profile_id: targetProfileId,
+          acknowledge_hosted_processing: state.acknowledgeHostedProcessing,
+          confirm_relevance: true,
+          check_config: hasCustomConfig ? state.checkConfig : undefined,
+        },
+        { signal: controller.signal },
+      );
+
+      if (get()._requestSeq !== seq) return;
+
+      const nextSnapNum = (preservedSnapshots[preservedSnapshots.length - 1]?.version_number ?? 1) + 1;
+      set({
+        analysisResult: result,
+        profileSwitchStatus: "idle",
+        profileSwitchPreview: null,
+        profileSwitchError: null,
+        clientReplies: preservedReplies,
+        clarificationHistory: preservedHistory,
+        editedSections: preservedEdits,
+        baselines: preservedBaselines,
+        approvalRecords: preservedApprovals,
+        versionSnapshots: [
+          ...preservedSnapshots,
+          {
+            version_number: nextSnapNum,
+            version_label: `v${nextSnapNum} - Re-analyzed (${result.project_context.profile_name})`,
+            created_at_iso: new Date().toISOString(),
+            snapshot_type: "restored_draft",
+            analysis: result,
+            is_user_reviewed: true,
+            is_client_approved: false,
+            approval_evidence_ids: [],
+            change_summary: `Re-analyzed under ${result.project_context.profile_name} while preserving history and manual edits.`,
+          },
+        ],
+        _abortController: null,
+      });
+    } catch (err) {
+      if (get()._requestSeq !== seq) return;
+      const apiErr =
+        err instanceof ApiClientError
+          ? err
+          : new ApiClientError({
+              code: "REANALYZE_FAILED",
+              message: "Failed to re-analyze with the selected profile.",
+              status: 0,
+              retryable: true,
+            });
+      set({
+        profileSwitchStatus: "error",
+        profileSwitchError: apiErr,
+        _abortController: null,
+      });
+    }
+  },
 
   loadDraft: (draft) =>
     set((s) => ({

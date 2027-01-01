@@ -1,6 +1,7 @@
 import { AlertOctagon, Ban, Crosshair, Quote, Search } from "lucide-react";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { InlineClarificationBox } from "@/features/requirements/InlineClarificationBox";
 import { useWorkspaceStore, type RequirementFilter } from "@/stores/useWorkspaceStore";
 import type { AnalysisResult, RequirementCategory } from "@/types/contracts";
 
@@ -60,7 +61,7 @@ export function RequirementsReviewPanel({ analysis }: RequirementsReviewPanelPro
     : [];
 
   return (
-    <Card>
+    <Card data-testid="requirements-review-panel">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Requirements &amp; Gaps Review</CardTitle>
         <CardDescription>
@@ -220,28 +221,55 @@ export function RequirementsReviewPanel({ analysis }: RequirementsReviewPanelPro
                     ))}
                   </div>
                 )}
+
+                {req.classification === "unclear" && (
+                  <InlineClarificationBox
+                    targetId={req.id}
+                    targetType="requirement"
+                    targetLabel={req.statement.slice(0, 80)}
+                    relatedQuestionIds={analysis.questions
+                      .filter((q) => q.linked_item_ids.includes(req.id))
+                      .map((q) => q.id)}
+                  />
+                )}
               </article>
             );
           })}
 
-          {filteredMissing.map((gap) => (
-            <article
-              key={gap.id}
-              className="rounded-lg border border-rose-200 bg-rose-50/40 p-3.5 space-y-1.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <StatusBadge status="missing" />
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                    {gap.priority}
-                  </span>
+          {filteredMissing.map((gap) => {
+            const isSelected = selectedRequirementId === gap.id;
+            return (
+              <article
+                key={gap.id}
+                id={`req-card-${gap.id}`}
+                className={`rounded-lg border p-3.5 space-y-1.5 ${
+                  isSelected
+                    ? "border-brand-600 bg-rose-50/60 ring-2 ring-brand-600/20"
+                    : "border-rose-200 bg-rose-50/40"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status="missing" />
+                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      {gap.priority}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-400">{gap.id}</span>
                 </div>
-                <span className="text-[11px] text-slate-400">{gap.id}</span>
-              </div>
-              <p className="text-sm font-medium text-slate-900">{gap.label}</p>
-              <p className="text-xs text-slate-600">{gap.relevance}</p>
-            </article>
-          ))}
+                <p className="text-sm font-medium text-slate-900">{gap.label}</p>
+                <p className="text-xs text-slate-600">{gap.relevance}</p>
+                <InlineClarificationBox
+                  targetId={gap.id}
+                  targetType="missing_decision"
+                  targetLabel={gap.label}
+                  relatedQuestionIds={analysis.questions
+                    .filter((q) => q.linked_item_ids.includes(gap.id))
+                    .map((q) => q.id)}
+                />
+              </article>
+            );
+          })}
 
           {filteredRequirements.length === 0 && filteredMissing.length === 0 && (
             <p className="py-6 text-center text-xs text-slate-500">

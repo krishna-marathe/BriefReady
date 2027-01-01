@@ -2,7 +2,7 @@
 
 import re
 
-from app.schemas.analysis import ReadinessAssessment, ReadinessFactor
+from app.schemas.analysis import ProjectCheckConfig, ReadinessAssessment, ReadinessFactor
 from app.schemas.clarification import ClarificationQuestion
 from app.schemas.common import Classification, ReadinessLevel, RequirementCategory, ScopeDirection
 from app.schemas.project import ProjectProfile
@@ -57,6 +57,7 @@ def evaluate_project_readiness(
     questions: list[ClarificationQuestion],
     conflicts: list[Conflict] | None = None,
     raw_text: str = "",
+    check_config: ProjectCheckConfig | None = None,
 ) -> ReadinessAssessment:
     """Compute explainable readiness score from profile-weighted decision categories.
 
@@ -64,6 +65,8 @@ def evaluate_project_readiness(
     categories for the selected profile are excluded from the score denominator.
     """
     conflicts = conflicts or []
+    enabled_checks = set(check_config.enabled_checks) if check_config else set()
+    disabled_checks = set(check_config.disabled_checks) if check_config else set()
     confirmed_count = sum(1 for r in requirements if r.classification == Classification.CONFIRMED)
     unclear_count = sum(1 for r in requirements if r.classification == Classification.UNCLEAR)
     missing_count = len(missing_decisions)
@@ -234,9 +237,13 @@ def evaluate_project_readiness(
     budget_mentioned = bool(_BUDGET_RE.search(raw_text)) or budget_conf or budget_unc
     budget_missing = "budget" in missing_keys
     budget_applicable = (
-        (budget_field is not None and budget_field.applicable_by_default)
-        or budget_mentioned
-        or budget_missing
+        (
+            "budget" in enabled_checks
+            or (budget_field is not None and budget_field.applicable_by_default)
+            or budget_mentioned
+            or budget_missing
+        )
+        and ("budget" not in disabled_checks or budget_mentioned)
     )
     if not budget_applicable:
         excluded_categories.append("Budget & Commercial Constraints")
@@ -336,7 +343,13 @@ def evaluate_project_readiness(
     acc_field = profile_field_map.get("acceptance_criteria")
     acc_conf, acc_unc = _has_acceptance_requirement(requirements)
     acc_missing = "acceptance_criteria" in missing_keys
-    acc_applicable = acc_field is not None or acc_conf or acc_unc or acc_missing
+    acc_applicable = (
+        "acceptance_criteria" in enabled_checks
+        or acc_field is not None
+        or acc_conf
+        or acc_unc
+        or acc_missing
+    ) and ("acceptance_criteria" not in disabled_checks or acc_conf or acc_unc)
     if not acc_applicable:
         excluded_categories.append("Acceptance Criteria")
         factors.append(
