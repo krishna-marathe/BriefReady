@@ -140,3 +140,16 @@ This document maps BriefReady's **8 core functional modules** and **advanced cap
 - **Screenshot OCR**: Browser-local `tesseract.js` extraction for PNG/JPEG/WebP with size/dimension limits, confidence indicator, and editable review before submission.
 - **Optional Voice Dictation**: Browser `SpeechRecognition` integration with language selection, vendor disclosure, and clean fallback where unsupported.
 - **Landing Page & Global UX**: Interactive deterministic preview demo, use cases, FAQ, and persisted Light/Dark theme toggle.
+
+## Phase 6A Features (`v2.1.0` — Implemented)
+- **Inline Requirement & Risk Resolution**: Record clarifications inline on unclear requirements, missing decisions, and risk cards with unverified draft status, source type, date, supporting quote, and Review-Before-Applying revalidation.
+- **Intelligent Input Quality Detection**: Blocks empty, repeated-char, keyboard-mash, greeting-only, and placeholder inputs before hosted AI calls while preserving short, Hindi/Marathi, Hinglish, technical, and unfamiliar-language inputs.
+- **Context-Aware Next Actions**: Deterministic `P1 -> P2 -> P3` prioritized Recommended Next Actions panel with direct navigation.
+- **Customizable Project Checks**: Toggle 11 optional checks + add custom project checks + reset to profile defaults, updating gaps, questions, and readiness transparently.
+- **Post-Analysis Profile Switching**: Zero-LLM `POST /api/v1/profiles/preview-switch` impact preview preserving confirmed requirements, evidence, client replies, and manual edits.
+
+## Phase 6B Features (`v2.2.0` — Implemented)
+- **Interactive Sandbox Demo**: Zero-LLM synthetic sample project showcasing the complete lifecycle (evidence, clarifications, readiness, timeline, exports) with strict `localStorage` isolation, Reset Demo, and Exit Demo controls.
+- **Evidence-Grounded Definition of Ready Engine**: Deterministic kickoff readiness status (`Ready for Kickoff Review` / `Needs Clarification` / `Blocked for Kickoff`) with blocker breakdown and explicit separation from recorded client approval.
+- **Requirement Evolution Timeline**: Snapshot-driven version timeline displaying historical readiness scores, deltas, resolved decisions, remaining blockers, and explicit profile-change indicators.
+- **First-Time User Experience**: Clear landing and workspace entry points for the Sandbox Demo and 3-step quick workflow guidance.
