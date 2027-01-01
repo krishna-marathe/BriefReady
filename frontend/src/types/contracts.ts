@@ -215,6 +215,17 @@ export interface ValidationAudit {
   warnings: string[];
 }
 
+export type ReadinessFactorStatus = "confirmed" | "unclear" | "missing" | "excluded_irrelevant";
+
+export interface ReadinessFactor {
+  category: string;
+  label: string;
+  weight: number;
+  earned_points: number;
+  status: ReadinessFactorStatus;
+  reason: string;
+}
+
 export interface ReadinessAssessment {
   level: ReadinessLevel;
   confirmed_count: number;
@@ -222,6 +233,35 @@ export interface ReadinessAssessment {
   missing_count: number;
   p1_blocker_count: number;
   summary: string;
+  score?: number;
+  max_score?: number;
+  factors?: ReadinessFactor[];
+  excluded_categories?: string[];
+  blocking_decisions?: string[];
+  recommended_actions?: string[];
+  confidence_disclaimer?: string;
+}
+
+export type RiskType =
+  | "missing_deadline"
+  | "undefined_budget"
+  | "vague_requirements"
+  | "scope_contradiction"
+  | "unassigned_responsibility"
+  | "missing_acceptance_criteria"
+  | "conditional_feature"
+  | "unresolved_dependency";
+
+export interface ProjectRisk {
+  id: string;
+  risk_type: RiskType;
+  title: string;
+  reason: string;
+  severity: "high" | "medium" | "low";
+  priority: PriorityLevel;
+  supporting_evidence: EvidenceSpan[];
+  related_requirement_ids: string[];
+  recommended_action: string;
 }
 
 export interface AnalysisResult {
@@ -237,6 +277,7 @@ export interface AnalysisResult {
   deliverables_checklist: Deliverable[];
   brief: ProjectBrief;
   readiness: ReadinessAssessment;
+  risks?: ProjectRisk[];
   validation_audit: ValidationAudit;
   processing_notice: string;
 }

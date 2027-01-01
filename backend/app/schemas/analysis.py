@@ -1,10 +1,13 @@
 """Top-level analysis request, result, readiness, and human review state contracts."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.schemas.brief import Deliverable, ProjectBrief
 from app.schemas.clarification import ClarificationAnswer, ClarificationQuestion
-from app.schemas.common import ReadinessLevel
+from app.schemas.common import PriorityLevel, ReadinessLevel
+from app.schemas.evidence import EvidenceSpan
 from app.schemas.project import ProjectContext
 from app.schemas.requirement import (
     AmbiguityIssue,
@@ -13,6 +16,40 @@ from app.schemas.requirement import (
     Requirement,
 )
 from app.schemas.source import SourceDocument
+
+
+class ReadinessFactor(BaseModel):
+    """Single weighted decision category contributing to explainable project readiness."""
+
+    category: str = Field(..., min_length=1, max_length=64)
+    label: str = Field(..., min_length=1, max_length=120)
+    weight: int = Field(..., ge=0, le=100)
+    earned_points: int = Field(..., ge=0, le=100)
+    status: Literal["confirmed", "unclear", "missing", "excluded_irrelevant"]
+    reason: str = Field(..., min_length=1, max_length=300)
+
+
+class ProjectRisk(BaseModel):
+    """Rule-derived project risk with explainable priority, severity, and evidence."""
+
+    id: str = Field(..., min_length=1, max_length=64)
+    risk_type: Literal[
+        "missing_deadline",
+        "undefined_budget",
+        "vague_requirements",
+        "scope_contradiction",
+        "unassigned_responsibility",
+        "missing_acceptance_criteria",
+        "conditional_feature",
+        "unresolved_dependency",
+    ]
+    title: str = Field(..., min_length=1, max_length=160)
+    reason: str = Field(..., min_length=1, max_length=500)
+    severity: Literal["high", "medium", "low"]
+    priority: PriorityLevel
+    supporting_evidence: list[EvidenceSpan] = Field(default_factory=list)
+    related_requirement_ids: list[str] = Field(default_factory=list)
+    recommended_action: str = Field(..., min_length=1, max_length=300)
 
 
 class AnalysisRequest(BaseModel):
@@ -44,6 +81,20 @@ class ReadinessAssessment(BaseModel):
     missing_count: int = Field(..., ge=0)
     p1_blocker_count: int = Field(..., ge=0)
     summary: str = Field(..., min_length=1, max_length=500)
+    score: int = Field(default=0, ge=0, le=100)
+    max_score: int = Field(default=100, ge=1, le=100)
+    factors: list[ReadinessFactor] = Field(default_factory=list)
+    excluded_categories: list[str] = Field(default_factory=list)
+    blocking_decisions: list[str] = Field(default_factory=list)
+    recommended_actions: list[str] = Field(default_factory=list)
+    confidence_disclaimer: str = Field(
+        default=(
+            "Readiness measures deterministic specification completeness, "
+            "not AI model confidence."
+        ),
+        min_length=1,
+        max_length=300,
+    )
 
 
 class AnalysisResult(BaseModel):
@@ -61,6 +112,7 @@ class AnalysisResult(BaseModel):
     deliverables_checklist: list[Deliverable] = Field(default_factory=list)
     brief: ProjectBrief
     readiness: ReadinessAssessment
+    risks: list[ProjectRisk] = Field(default_factory=list)
     validation_audit: ValidationAudit = Field(default_factory=ValidationAudit)
     processing_notice: str = Field(
         default="Processed using deterministic validation and configured hosted AI."

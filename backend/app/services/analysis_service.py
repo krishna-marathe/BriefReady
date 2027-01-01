@@ -9,7 +9,6 @@ from app.engines.ambiguity.detector import detect_ambiguities
 from app.engines.brief_builder.builder import (
     build_deliverables_checklist,
     build_project_brief,
-    build_readiness_assessment,
 )
 from app.engines.context.classifier import classify_project_context
 from app.engines.evidence.gate import EvidenceGate
@@ -22,6 +21,8 @@ from app.engines.intake.privacy import PrivacySeverity
 from app.engines.intake.validator import InputValidity, validate_input
 from app.engines.nlp.scanner import scan_nlp_signals
 from app.engines.questions.generator import generate_questions
+from app.engines.readiness.scorer import evaluate_project_readiness
+from app.engines.risk.detector import detect_project_risks
 from app.providers.base import LLMProvider, LLMProviderError
 from app.providers.exceptions import (
     ProviderInvalidResponseError,
@@ -369,14 +370,21 @@ class AnalysisService:
             profile_name=active_profile.name,
         )
         checklist = build_deliverables_checklist(final_reqs)
-        readiness = build_readiness_assessment(
+        ambiguity_issues = [amb.to_ambiguity_issue(source_doc.id) for amb in ambiguities]
+        readiness = evaluate_project_readiness(
+            profile=active_profile,
             requirements=final_reqs,
             missing_decisions=missing_decisions,
             questions=question_res.primary_questions,
+            conflicts=conflicts,
+            raw_text=source_doc.raw_text,
         )
-
-        # Build AmbiguityIssue records for UI transparency
-        ambiguity_issues = [amb.to_ambiguity_issue(source_doc.id) for amb in ambiguities]
+        risks = detect_project_risks(
+            requirements=final_reqs,
+            ambiguities=ambiguity_issues,
+            conflicts=conflicts,
+            missing_decisions=missing_decisions,
+        )
         # Remove empty/duplicate deliverables check
         downgraded_count = sum(
             1 for ev in gate_outcome.evaluations if "DOWNGRADED_VAGUE_MODIFIER" in ev.reason_codes
@@ -399,6 +407,7 @@ class AnalysisService:
             deliverables_checklist=checklist,
             brief=brief,
             readiness=readiness,
+            risks=risks,
             validation_audit=ValidationAudit(
                 candidates_extracted=len(reconciled.candidates),
                 candidates_rejected=len(gate_outcome.rejected_items),

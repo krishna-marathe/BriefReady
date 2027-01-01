@@ -1,6 +1,8 @@
-import { ClipboardPaste, RotateCcw, Send, ShieldAlert } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ClipboardPaste, Lightbulb, RotateCcw, Send, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { runLivePreAnalysis } from "@/features/intake/livePreAnalysis";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 import type { ProjectProfile } from "@/types/contracts";
 
@@ -41,6 +43,22 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
 
   const charCount = rawText.length;
   const trimmedLen = rawText.trim().length;
+  const [debouncedText, setDebouncedText] = useState(rawText);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedText(rawText), 120);
+    return () => window.clearTimeout(timer);
+  }, [rawText]);
+
+  const liveHints = useMemo(
+    () => runLivePreAnalysis(debouncedText, profiles, selectedProfileId),
+    [debouncedText, profiles, selectedProfileId],
+  );
+  const showLiveHints =
+    debouncedText.trim().length >= 5 &&
+    (liveHints.vaguePhrases.length > 0 ||
+      liveHints.detectedSignals.length > 0 ||
+      liveHints.missingProfileDecisions.length > 0);
   const isTooShort = trimmedLen > 0 && trimmedLen < MIN_CHARS;
   const isTooLong = charCount > MAX_CHARS;
   const canSubmit =
@@ -136,6 +154,69 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
             </span>
           </div>
         </div>
+
+        {/* Live deterministic pre-analysis hints (zero LLM calls) */}
+        {showLiveHints && (
+          <section
+            aria-label="Live preliminary pre-analysis hints"
+            data-testid="live-pre-analysis"
+            className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 text-xs space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 font-semibold text-slate-800">
+                <Lightbulb className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                Preliminary Hints (Local Deterministic Preview — Not Verified Requirements)
+              </p>
+              <span className="rounded bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                Profile hint: {liveHints.inferredProfileId}
+              </span>
+            </div>
+
+            {liveHints.vaguePhrases.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-amber-900">Vague wording:</span>
+                {liveHints.vaguePhrases.map((v) => (
+                  <span
+                    key={v.phrase}
+                    title={v.note}
+                    className="rounded border border-amber-300 bg-amber-100/80 px-2 py-0.5 font-medium text-amber-950"
+                  >
+                    {v.phrase}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {liveHints.detectedSignals.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-slate-700">Possible signals:</span>
+                {liveHints.detectedSignals.map((s, idx) => (
+                  <span
+                    key={`${s.category}-${idx}`}
+                    title={s.note}
+                    className="rounded border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-900"
+                  >
+                    {s.category}: &ldquo;{s.phrase}&rdquo;
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {liveHints.missingProfileDecisions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium text-slate-700">Decisions not yet mentioned:</span>
+                {liveHints.missingProfileDecisions.map((m) => (
+                  <span
+                    key={m.key}
+                    className="rounded border border-slate-200 bg-white px-2 py-0.5 text-slate-700"
+                  >
+                    {m.label} ({m.priority})
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Profile selector + Consent */}
         <div className="grid gap-4 sm:grid-cols-2">

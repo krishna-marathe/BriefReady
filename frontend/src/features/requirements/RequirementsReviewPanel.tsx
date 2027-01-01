@@ -1,4 +1,4 @@
-import { AlertOctagon, Ban, Quote, Search } from "lucide-react";
+import { AlertOctagon, Ban, Crosshair, Quote, Search } from "lucide-react";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useWorkspaceStore, type RequirementFilter } from "@/stores/useWorkspaceStore";
@@ -22,9 +22,11 @@ export function RequirementsReviewPanel({ analysis }: RequirementsReviewPanelPro
     activeFilter,
     categoryFilter,
     searchQuery,
+    selectedRequirementId,
     setActiveFilter,
     setCategoryFilter,
     setSearchQuery,
+    selectRequirementEvidence,
   } = useWorkspaceStore();
 
   const query = searchQuery.trim().toLowerCase();
@@ -140,66 +142,87 @@ export function RequirementsReviewPanel({ analysis }: RequirementsReviewPanelPro
 
         {/* Cards */}
         <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
-          {filteredRequirements.map((req) => (
-            <article
-              key={req.id}
-              className="rounded-lg border border-slate-200 bg-white p-3.5 space-y-2"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <StatusBadge status={req.classification} />
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 capitalize">
-                    {req.category}
-                  </span>
-                  {req.scope_direction === "exclusion" && (
-                    <span className="inline-flex items-center gap-1 rounded bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-800">
-                      <Ban className="h-3 w-3" aria-hidden="true" />
-                      Excluded
+          {filteredRequirements.map((req) => {
+            const isSelected = selectedRequirementId === req.id;
+            return (
+              <article
+                key={req.id}
+                className={`rounded-lg border bg-white p-3.5 space-y-2 transition-shadow ${
+                  isSelected
+                    ? "border-brand-600 ring-2 ring-brand-600/20"
+                    : "border-slate-200"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge status={req.classification} />
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 capitalize">
+                      {req.category}
                     </span>
-                  )}
-                  {(req.modality === "conditional" || req.modality === "optional") && (
-                    <span className="rounded bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-medium text-sky-800 capitalize">
-                      {req.modality}
-                    </span>
-                  )}
-                </div>
-                <span className="text-[11px] text-slate-400">{req.id}</span>
-              </div>
-
-              <p className="text-sm font-medium text-slate-900">{req.statement}</p>
-
-              {req.condition && (
-                <p className="text-xs text-sky-800 bg-sky-50 rounded px-2 py-1">
-                  <strong>Condition:</strong> {req.condition}
-                </p>
-              )}
-
-              {req.ambiguity_reason && (
-                <p className="text-xs text-amber-800 bg-amber-50 rounded px-2 py-1">
-                  {req.ambiguity_reason}
-                </p>
-              )}
-
-              {req.evidence_spans.length > 0 && (
-                <div className="space-y-1 pt-1">
-                  {req.evidence_spans.map((sp, i) => (
-                    <blockquote
-                      key={`${req.id}-sp-${i}`}
-                      className="flex items-start gap-1.5 rounded border-l-2 border-brand-600 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700"
-                    >
-                      <Quote className="mt-0.5 h-3 w-3 shrink-0 text-brand-600" aria-hidden="true" />
-                      <span>
-                        &ldquo;{sp.quote}&rdquo;{" "}
-                        <span className="text-[10px] text-slate-400">
-                          [{sp.start_offset}:{sp.end_offset}]
-                        </span>
+                    {req.scope_direction === "exclusion" && (
+                      <span className="inline-flex items-center gap-1 rounded bg-rose-100 px-2 py-0.5 text-[11px] font-medium text-rose-800">
+                        <Ban className="h-3 w-3" aria-hidden="true" />
+                        Excluded
                       </span>
-                    </blockquote>
-                  ))}
+                    )}
+                    {(req.modality === "conditional" || req.modality === "optional") && (
+                      <span className="rounded bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-medium text-sky-800 capitalize">
+                        {req.modality}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {req.evidence_spans.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => selectRequirementEvidence(req.id, req.evidence_spans[0])}
+                        className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                      >
+                        <Crosshair className="h-3 w-3" aria-hidden="true" />
+                        Locate
+                      </button>
+                    )}
+                    <span className="text-[11px] text-slate-400">{req.id}</span>
+                  </div>
                 </div>
-              )}
-            </article>
-          ))}
+
+                <p className="text-sm font-medium text-slate-900">{req.statement}</p>
+
+                {req.condition && (
+                  <p className="text-xs text-sky-800 bg-sky-50 rounded px-2 py-1">
+                    <strong>Condition:</strong> {req.condition}
+                  </p>
+                )}
+
+                {req.ambiguity_reason && (
+                  <p className="text-xs text-amber-800 bg-amber-50 rounded px-2 py-1">
+                    {req.ambiguity_reason}
+                  </p>
+                )}
+
+                {req.evidence_spans.length > 0 && (
+                  <div className="space-y-1 pt-1">
+                    {req.evidence_spans.map((sp, i) => (
+                      <button
+                        key={`${req.id}-sp-${i}`}
+                        type="button"
+                        onClick={() => selectRequirementEvidence(req.id, sp)}
+                        className="flex w-full items-start gap-1.5 rounded border-l-2 border-brand-600 bg-slate-50 px-2.5 py-1.5 text-left text-xs text-slate-700 hover:bg-brand-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
+                      >
+                        <Quote className="mt-0.5 h-3 w-3 shrink-0 text-brand-600" aria-hidden="true" />
+                        <span>
+                          &ldquo;{sp.quote}&rdquo;{" "}
+                          <span className="text-[10px] text-slate-400">
+                            [{sp.start_offset}:{sp.end_offset}]
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          })}
 
           {filteredMissing.map((gap) => (
             <article

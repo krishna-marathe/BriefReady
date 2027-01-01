@@ -203,8 +203,37 @@ ReadinessLevel: "Not Ready" | "Needs Clarification" | "Ready for Estimate"
     "unclear_count": 3,
     "missing_count": 5,
     "p1_blocker_count": 4,
-    "summary": "4 P1 decisions remain unresolved before an accurate estimate can be given."
+    "summary": "Readiness score 25/100: 4 critical (P1) clarification(s) and 3 unclear item(s) must be resolved before estimation.",
+    "score": 25,
+    "max_score": 100,
+    "factors": [
+      {
+        "category": "deliverables",
+        "label": "Deliverables",
+        "weight": 25,
+        "earned_points": 25,
+        "status": "confirmed",
+        "reason": "1 confirmed deliverable(s) with verified source evidence."
+      }
+    ],
+    "excluded_categories": [],
+    "blocking_decisions": ["Target launch date"],
+    "recommended_actions": ["Send the 4 critical (P1) clarification question(s) to the client."],
+    "confidence_disclaimer": "Readiness measures deterministic specification completeness, not AI model confidence."
   },
+  "risks": [
+    {
+      "id": "risk_001",
+      "risk_type": "missing_deadline",
+      "title": "Unconfirmed or Vague Delivery Deadline",
+      "reason": "Timeline uses vague wording (e.g., ASAP/quickly) without a concrete target date.",
+      "severity": "high",
+      "priority": "P1",
+      "supporting_evidence": [],
+      "related_requirement_ids": [],
+      "recommended_action": "Ask the client for a concrete target launch date and any hard external milestones."
+    }
+  ],
   "validation_audit": {
     "candidates_extracted": 5,
     "candidates_rejected": 0,

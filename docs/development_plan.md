@@ -51,12 +51,25 @@ Aligned with the **MeetAndHack Hackathon 2026–27** schedule (all times IST):
 - Added Vitest component/integration tests and Playwright E2E tests (desktop 1440px & mobile 360px), plus `docs/deployment.md`.
 - **Exit Gate**: Human approval of Phase 4 before beginning Phase 5 (Round 3 improvements).
 
-### Phase 5: Round 3 Advanced Improvements & Hardening *(Round 3 — 5–8 Jan 2027)*
-- **Improvement 1**: Clickable source evidence highlighting (click item → scroll & highlight `start_char..end_char` in Original Request).
-- **Improvement 2**: Contradiction & conflict detection (`ConflictItem[]` + UI conflict callouts).
-- **Improvement 3**: Interactive clarification & revalidation loop (`POST /api/v1/revalidate` + answer input UI + provenance badges).
-- Execute 30-request evaluation & 5-user pilot test (`docs/evaluation_plan.md`).
-- Accessibility audit (keyboard nav, ARIA, contrast), security review, and final Round 3 submission.
+### Phase 5: Intelligent Requirement Lifecycle Platform *(Round 3 — 5–8 Jan 2027)*
+
+Phase 5 evolves BriefReady from an Evidence-Grounded Project Brief Generator into an Intelligent Requirement Lifecycle Platform across six structured sub-phases:
+
+- **Phase 5A — Intelligent Review Workspace** *(Current Iteration)*:
+  - Interactive evidence highlighting in the immutable original request (code-point accurate, repeated/overlapping spans, accessible color-independent indicators, click-to-locate).
+  - Instant client-side deterministic live pre-analysis hints while typing (vague wording, dates/constraints/responsibilities, missing profile decisions—zero LLM calls).
+  - Explainable deterministic project readiness scoring (profile-weighted categories, irrelevant category exclusion, blocking decisions, recommended actions, distinct from AI confidence).
+  - Rule-based project risk analysis (missing deadline, undefined budget, vague requirements, scope contradictions, unassigned responsibilities, missing acceptance criteria, conditional features, unresolved dependencies).
+- **Phase 5B — Interactive Client Clarification**:
+  - Client clarification answer input workflow, `POST /api/v1/revalidate`, and source-attributed revalidation of `Unclear`/`Missing` items.
+- **Phase 5C — Semantic Scope Change Intelligence**:
+  - Version-to-version requirement diffing, scope change impact highlights, and contradiction resolution workflows.
+- **Phase 5D — Project Management and Professional Exports**:
+  - Enhanced brief/deliverable export formats, structured handoff summaries, and review sign-off checklists.
+- **Phase 5E — Advanced Input and UX**:
+  - Keyboard shortcuts, multi-request comparison helpers, and refined intake ergonomics.
+- **Phase 5F — Evaluation and Release**:
+  - Execute 30-request evaluation & 5-user pilot test (`docs/evaluation_plan.md`), accessibility audit, security review, and final Round 3 release.
 
 ### Phase 6: Post-Hackathon Evolution *(Tier E — Future)*
 - Only after hackathon completion and user validation: file uploads, multilingual support, optional PostgreSQL persistence, team workspaces, and optional external integrations.

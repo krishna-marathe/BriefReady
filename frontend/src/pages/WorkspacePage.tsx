@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnalysisLoadingAndError } from "@/features/analysis/AnalysisLoadingAndError";
+import { ReadinessCard } from "@/features/analysis/ReadinessCard";
+import { RisksPanel } from "@/features/analysis/RisksPanel";
 import { BriefEditorPanel } from "@/features/brief/BriefEditorPanel";
 import { ChecklistPanel } from "@/features/checklist/ChecklistPanel";
 import { DraftsDrawer } from "@/features/drafts/DraftsDrawer";
@@ -100,7 +102,10 @@ export function WorkspacePage() {
           {/* Main 3-column desktop / stacked mobile layout */}
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="space-y-6 lg:col-span-4 print:hidden">
-              <OriginalSourcePanel sourceDocument={analysisResult.source_document} />
+              <OriginalSourcePanel
+                sourceDocument={analysisResult.source_document}
+                requirements={analysisResult.requirements}
+              />
             </div>
 
             <div className="lg:col-span-4 print:hidden">
@@ -151,6 +156,12 @@ export function WorkspacePage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* Phase 5A: Explainable Readiness & Project Risk Analysis */}
+          <div className="space-y-6 print:hidden">
+            <ReadinessCard readiness={analysisResult.readiness} />
+            <RisksPanel risks={analysisResult.risks ?? []} />
           </div>
         </div>
       )}

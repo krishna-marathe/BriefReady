@@ -6,7 +6,11 @@ import type {
 } from "@/features/drafts/draftStorage";
 import { analyzeProjectRequest } from "@/services/api/analyze";
 import { ApiClientError } from "@/services/api/client";
-import type { AnalysisResult, RequirementCategory } from "@/types/contracts";
+import type {
+  AnalysisResult,
+  EvidenceSpan,
+  RequirementCategory,
+} from "@/types/contracts";
 
 export type RequirementFilter =
   | "all"
@@ -35,6 +39,8 @@ interface WorkspaceState {
   activeFilter: RequirementFilter;
   categoryFilter: "all" | RequirementCategory;
   searchQuery: string;
+  selectedRequirementId: string | null;
+  activeEvidenceKey: string | null;
 
   _abortController: AbortController | null;
   _requestSeq: number;
@@ -62,6 +68,7 @@ interface WorkspaceState {
   setActiveFilter: (filter: RequirementFilter) => void;
   setCategoryFilter: (cat: "all" | RequirementCategory) => void;
   setSearchQuery: (q: string) => void;
+  selectRequirementEvidence: (reqId: string | null, span?: EvidenceSpan | null) => void;
 
   loadDraft: (draft: LocalDraft) => void;
 }
@@ -85,6 +92,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   activeFilter: "all",
   categoryFilter: "all",
   searchQuery: "",
+  selectedRequirementId: null,
+  activeEvidenceKey: null,
 
   _abortController: null,
   _requestSeq: 0,
@@ -138,6 +147,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         userChecklistItems: [],
         editedQuestions: {},
         selectedQuestionIds: [],
+        selectedRequirementId: null,
+        activeEvidenceKey: null,
         _abortController: null,
       });
     } catch (err) {
@@ -190,10 +201,18 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       activeFilter: "all",
       categoryFilter: "all",
       searchQuery: "",
+      selectedRequirementId: null,
+      activeEvidenceKey: null,
       _abortController: null,
       _requestSeq: state._requestSeq + 1,
     });
   },
+
+  selectRequirementEvidence: (reqId, span) =>
+    set({
+      selectedRequirementId: reqId,
+      activeEvidenceKey: span ? `${span.start_offset}:${span.end_offset}` : null,
+    }),
 
   updateBriefSection: (key, title, content) =>
     set((s) => ({
