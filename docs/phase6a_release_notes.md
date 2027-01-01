@@ -1,7 +1,8 @@
 # BriefReady v2.1 (Phase 6A) — Intelligent Workflow & UX Enhancements
 
-**Branch:** `feature/v2.1-workflow-enhancements`  
-**Status:** Implemented and locally verified (pending release approval)
+**Branch:** `master` (merged from `feature/v2.1-workflow-enhancements`)  
+**Release Tag:** `v2.1.0`  
+**Status:** Released & verified in production (Vercel + Render + Adaption `qwen4-35b-a3b`)
 
 ---
 
@@ -30,4 +31,14 @@
    - Preserves original request, all confirmed requirements and verified evidence, client replies, clarification history, and manual brief edits. Supports explicit confirmation before applying deterministically or re-running full AI analysis.
 
 6. **Health Endpoint Version Metadata**
-   - Updated default `app_version` in `backend/app/core/config.py` to `2.1.0` so `GET /api/v1/health` reports `"app_version": "2.1.0"`.
+   - Updated default `app_version` in `backend/app/core/config.py` (and `docker-compose.yml`, `render.yaml`, `backend/.env.example`) to `2.1.0` so `GET /api/v1/health` reports `"app_version": "2.1.0"`.
+
+---
+
+## Production Verification & Known Limitations
+
+- **Vercel Production Deployment**: `dpl_8YS2RU9R7BheCcJqb5JhevuSTfCY` (`https://briefready-chi-amber.vercel.app`)
+- **Render Health Check**: `GET https://briefready-feo3.onrender.com/api/v1/health` -> `{"status":"ok","app_name":"BriefReady API","app_version":"2.1.0"}`
+- **Automated Suites**: Backend `89 passed` (`pytest`, `ruff` clean); Frontend `8 files, 32 passed` (`vitest`, `eslint`, `tsc --noEmit`, `vite build` clean).
+- **Production Playwright E2E**: `PROD_V21_E2E_OK | healthVersion=2.1.0 | initScore=24 / 100 | updatedScore=24 / 100 | pdf=untitled-project-confirmed_scope.pdf | mobileOverflow=false | consoleErrors=0 | pageErrors=0`.
+- **Known Limitations**: Held-out 10-case Adaption `qwen4-35b-a3b` confirmed precision is `85.71%` (`12/14`), scope comparison accuracy on 2 held-out cases is `50%` (`1/2`), Devanagari PDF export uses Print-to-PDF/Markdown fallbacks, and the five-user pilot remains explicitly **pending** until real participant feedback is collected.

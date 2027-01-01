@@ -5,7 +5,7 @@
 BriefReady turns one pasted natural-language client project request (from chat or email) into an editable project brief, a confirmed deliverables checklist, and a prioritised list of clarification questions—without presenting assumptions as facts.
 
 > [!NOTE]
-> **Current Status**: **BriefReady 2.0 (`v2.0.0`)** released (Round 3 / Phase 5A–5F.2). Live end-to-end deployment verified across **Vercel** (`https://briefready-chi-amber.vercel.app`) and **Render** (`https://briefready-feo3.onrender.com`) using **Adaption (`qwen4-35b-a3b`)**. Round 2 stable baseline preserved at tag `v0.1.0-round2`. See [docs/release_notes_v2.0.md](./docs/release_notes_v2.0.md) and [docs/phase5f_release_readiness.md](./docs/phase5f_release_readiness.md) for actual evaluation metrics and limitations.
+> **Current Status**: **BriefReady `v2.1.0`** released (Phase 6A workflow & UX enhancements on top of BriefReady 2.0). Live end-to-end deployment verified across **Vercel** (`https://briefready-chi-amber.vercel.app`) and **Render** (`https://briefready-feo3.onrender.com`) using **Adaption (`qwen4-35b-a3b`)**. Previous stable baselines preserved at tags `v2.0.0` and `v0.1.0-round2`. See [docs/phase6a_release_notes.md](./docs/phase6a_release_notes.md) and [docs/phase5f_release_readiness.md](./docs/phase5f_release_readiness.md) for actual evaluation metrics and limitations.
 
 ## Live Public Deployment
 
