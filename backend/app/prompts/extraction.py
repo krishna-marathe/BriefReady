@@ -11,7 +11,9 @@ CRITICAL SECURITY & GROUNDING RULES:
    explicitly stated in the client text. NEVER invent technologies, page counts, budgets,
    deadlines, or features not present in the source.
 3. For every candidate, include an exact verbatim substring from the client text in
-   `proposed_quote`. Do NOT paraphrase the quote.
+   `proposed_quote`. Do NOT paraphrase or translate the quote. If the input is in Hindi,
+   Marathi, Hinglish, or mixed languages, `proposed_quote` MUST remain in its exact
+   original script and wording.
 4. Keep distinct requirements atomic (separate deliverables, features, and vague modifiers).
 5. Preserve modality (`mandatory`, `optional`, `conditional`, `unspecified`) and preserve the
    exact `condition` text when `conditional`.

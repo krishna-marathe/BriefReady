@@ -14,10 +14,10 @@ export interface LivePreAnalysisResult {
 }
 
 const VAGUE_TERMS: Array<{ pattern: RegExp; note: string; allowlist?: RegExp }> = [
-  { pattern: /\b(modern|clean|sleek|beautiful|attractive|premium|professional|minimalist)\b/gi, note: "Subjective design adjective—needs visual or functional examples." },
+  { pattern: /\b(modern|clean|sleek|beautiful|attractive|premium|professional|minimalist|achha|accha|sundar|badhiya|chhaan)\b|(?:आकर्षक|सुंदर|छान|चांगले|अच्छा)/gi, note: "Subjective design adjective—needs visual or functional examples." },
   { pattern: /\b(fast|scalable|secure|user-friendly|seamless|robust)\b/gi, note: "Vague quality/performance term—specify measurable targets.", allowlist: /\bfastapi\b/i },
-  { pattern: /\b(asap|quickly|soon|urgent(?:ly)?|right away)\b/gi, note: "Vague timeline wording—replace with a target date or milestone." },
-  { pattern: /\b(few|several|some|many|various|etc\.?)\b/gi, note: "Vague quantity—specify exact counts or bounds." },
+  { pattern: /\b(asap|quickly|soon|urgent(?:ly)?|right away|jaldi|lavkar|turant)\b|(?:लवकर|जल्दी|तुरंत)/gi, note: "Vague timeline wording—replace with a target date or milestone." },
+  { pattern: /\b(few|several|some|many|various|etc\.?|kuch|thoda|bahut)\b|(?:काही|थोडे|खूप|कुछ)/gi, note: "Vague quantity—specify exact counts or bounds." },
   { pattern: /\b(like the existing|similar to|same as discussed)\b/gi, note: "Unresolved external reference—attach links or exact specs." },
 ];
 

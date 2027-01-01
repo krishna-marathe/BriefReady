@@ -83,6 +83,8 @@ export interface SourceDocument {
   raw_text: string;
   segments: SourceSegment[];
   privacy_warnings: PrivacyWarning[];
+  detected_language?: string | null;
+  language_note?: string | null;
 }
 
 export interface DecisionField {

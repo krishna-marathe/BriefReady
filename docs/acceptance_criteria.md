@@ -55,3 +55,9 @@ This document defines the verifiable pass/fail criteria required to complete eac
 - **AC-23 (Multi-Project Dashboard & Consent)**: Users can create, rename, archive, delete (with confirmation), search, filter, and sort projects using real stored counts, gated by explicit local storage opt-in.
 - **AC-24 (Traceability & Acceptance Criteria)**: Requirements link to source citations, deliverables, questions, and versions; CSV exports block formula injection; proposed acceptance criteria stay unconfirmed until client confirmation evidence is recorded.
 - **AC-25 (Professional Exports & Backup/Restore)**: PDF, Markdown, Plain Text, CSV, and JSON backups work client-side across 3 report modes, exclude internal notes by default, never falsely mark unapproved briefs as client-approved, and safely migrate `v1/v2` drafts to `v3`.
+
+
+## Phase 5E Acceptance Criteria
+- **AC-26 (Multi-Format & OCR Intake)**: TXT, PDF, DOCX, EML, Markdown, and PNG/JPEG/WebP OCR extract editable text locally with size/page/dimension limits and explicit user review before Adaption submission.
+- **AC-27 (Multilingual & Unified Evidence)**: English, Hindi, Marathi, Hinglish, and mixed requests preserve verbatim original-script quotes and offsets; Unified Source Evidence navigates across initial requests, replies, and approvals.
+- **AC-28 (Unicode PDF, Landing & Theme)**: PDF export warns clearly on non-WinAnsi scripts and offers lossless Print/Markdown alternatives; landing page includes an interactive deterministic demo; Light/Dark theme persists in `localStorage`.

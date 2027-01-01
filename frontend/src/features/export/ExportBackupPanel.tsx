@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, FileJson, FileText, Upload } from "lucide-react";
+import { Download, FileJson, FileText, Printer, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   exportProjectBackupJson,
@@ -8,13 +8,13 @@ import {
   validateAndImportProjectBackup,
 } from "@/features/drafts/draftStorage";
 import {
-  buildPdfBlob,
   buildStructuredReportText,
   downloadBlob,
   downloadTextFile,
   sanitizeFilename,
   type ExportReportMode,
 } from "@/features/export/professionalExports";
+import { buildUnicodePdf } from "@/features/export/unicodePdf";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 
 export function ExportBackupPanel() {
@@ -34,6 +34,7 @@ export function ExportBackupPanel() {
   const [mode, setMode] = useState<ExportReportMode>("confirmed_scope");
   const [excludeInternalNotes, setExcludeInternalNotes] = useState(true);
   const [importStatus, setImportStatus] = useState<string | null>(null);
+  const [pdfWarning, setPdfWarning] = useState<string | null>(null);
 
   const previewText = useMemo(() => {
     if (!analysisResult) return "";
@@ -126,10 +127,18 @@ export function ExportBackupPanel() {
           <Button
             type="button"
             size="sm"
-            onClick={() => downloadBlob(`${baseName}-${mode}.pdf`, buildPdfBlob(activeProjectName, previewText))}
+            onClick={async () => {
+              const res = await buildUnicodePdf({ title: activeProjectName, bodyText: previewText });
+              setPdfWarning(res.warning ?? null);
+              downloadBlob(`${baseName}-${mode}.pdf`, res.blob);
+            }}
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Download PDF
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => globalThis.print?.()}>
+            <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+            Print Unicode PDF
           </Button>
           <Button
             type="button"
@@ -152,6 +161,15 @@ export function ExportBackupPanel() {
             Download Plain Text
           </Button>
         </div>
+
+        {pdfWarning && (
+          <p
+            role="status"
+            className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"
+          >
+            {pdfWarning}
+          </p>
+        )}
 
         <div>
           <p className="text-[11px] font-medium text-slate-600 mb-1">Export Preview</p>
