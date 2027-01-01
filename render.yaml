@@ -31,7 +31,7 @@ services:
       - key: LLM_TIMEOUT_SECONDS
         value: "25"
       - key: REQUEST_TIMEOUT_SECONDS
-        value: "40"
+        value: "60"
       - key: LLM_MAX_RETRIES
         value: "1"
       - key: LLM_MAX_OUTPUT_TOKENS

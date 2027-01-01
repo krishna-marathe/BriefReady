@@ -50,6 +50,12 @@ async def run_phase5f_live_eval() -> dict[str, object]:
     quote_total = 0
     quote_valid = 0
     unsupported_confirmed = 0
+    expected_items_total = 0
+    expected_items_matched = 0
+    predicted_items_total = 0
+    predicted_items_matched = 0
+    confirmed_predicted_total = 0
+    confirmed_predicted_valid = 0
     conditional_expected = 0
     conditional_preserved = 0
     contradiction_expected = 0
@@ -84,6 +90,37 @@ async def run_phase5f_live_eval() -> dict[str, object]:
                         quote_valid += 1
                 if req.classification == Classification.CONFIRMED and not req.evidence_spans:
                     unsupported_confirmed += 1
+
+            exp_conf = [k.lower() for k in case.get("expected_confirmed", [])]
+            exp_unc = [k.lower() for k in case.get("expected_unclear", [])]
+            exp_all = exp_conf + exp_unc
+            if exp_all:
+                req_haystacks = [
+                    (
+                        r.statement
+                        + " "
+                        + " ".join(sp.quote for sp in r.evidence_spans)
+                    ).lower()
+                    for r in res.requirements
+                ]
+                expected_items_total += len(exp_all)
+                for kw in exp_all:
+                    if any(kw in h for h in req_haystacks):
+                        expected_items_matched += 1
+
+                for r in res.requirements:
+                    predicted_items_total += 1
+                    h = (r.statement + " " + " ".join(sp.quote for sp in r.evidence_spans)).lower()
+                    if any(kw in h for kw in exp_all):
+                        predicted_items_matched += 1
+                    if r.classification == Classification.CONFIRMED:
+                        confirmed_predicted_total += 1
+                        has_valid_ev = bool(r.evidence_spans) and all(
+                            sp.verified and sp.verify_against_text(res.source_document.raw_text)
+                            for sp in r.evidence_spans
+                        )
+                        if has_valid_ev and any(kw in h for kw in exp_conf + exp_all):
+                            confirmed_predicted_valid += 1
 
             if case.get("expected_conditional"):
                 conditional_expected += 1
@@ -192,6 +229,26 @@ async def run_phase5f_live_eval() -> dict[str, object]:
             failures.append(f"{cid}: {type(exc).__name__}: {exc}")
 
     sorted_lat = sorted(latencies_ms)
+    precision = (
+        round(predicted_items_matched / predicted_items_total, 4)
+        if predicted_items_total
+        else 0.0
+    )
+    recall = (
+        round(expected_items_matched / expected_items_total, 4)
+        if expected_items_total
+        else 0.0
+    )
+    f1 = (
+        round((2 * precision * recall) / (precision + recall), 4)
+        if (precision + recall) > 0
+        else 0.0
+    )
+    confirmed_precision = (
+        round(confirmed_predicted_valid / confirmed_predicted_total, 4)
+        if confirmed_predicted_total
+        else 0.0
+    )
     return {
         "provider": provider.provider_name,
         "model": settings.llm_model,
@@ -202,6 +259,12 @@ async def run_phase5f_live_eval() -> dict[str, object]:
         "total_provider_calls": total_provider_calls,
         "quote_valid": quote_valid,
         "quote_total": quote_total,
+        "extraction_precision": f"{predicted_items_matched}/{predicted_items_total} ({precision})",
+        "extraction_recall": f"{expected_items_matched}/{expected_items_total} ({recall})",
+        "extraction_f1": f1,
+        "confirmed_precision": (
+            f"{confirmed_predicted_valid}/{confirmed_predicted_total} ({confirmed_precision})"
+        ),
         "unsupported_confirmed": unsupported_confirmed,
         "conditional_preserved": f"{conditional_preserved}/{conditional_expected}",
         "contradiction_detected": f"{contradiction_detected}/{contradiction_expected}",

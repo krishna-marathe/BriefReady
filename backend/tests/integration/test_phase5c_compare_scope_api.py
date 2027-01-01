@@ -292,3 +292,50 @@ def test_compare_scope_api_tampered_baseline_and_explicit_removal() -> None:
         r for r in body["proposed_analysis"]["requirements"] if r["id"] == "req_tampered"
     )
     assert tampered_after["classification"] == "unclear"
+
+
+def test_scope_engine_unclear_paraphrase_is_duplicate_and_timeout_budget() -> None:
+    """Unclear semantic paraphrases should not create duplicate unclear requirements."""
+    from app.core.config import Settings
+
+    assert Settings(_env_file=None).request_timeout_seconds == 60
+
+    base_text = "Build a website with a contact form."
+    baseline = ProjectBaseline(
+        baseline_id="base_u1",
+        project_id="proj_u1",
+        version_number=1,
+        version_label="v1",
+        created_at_iso="2027-01-01T00:00:00Z",
+        source_document=SourceDocument(id="doc_u1", raw_text=base_text),
+        requirements=[
+            Requirement(
+                id="req_u1",
+                category=RequirementCategory.FEATURE,
+                statement="The website must include a contact form.",
+                classification=Classification.UNCLEAR,
+                modality=Modality.MANDATORY,
+                scope_direction=ScopeDirection.INCLUSION,
+                evidence_spans=[_span("doc_u1", "contact form", 23)],
+            )
+        ],
+    )
+    fu_reqs = [
+        Requirement(
+            id="fu_u1",
+            category=RequirementCategory.FEATURE,
+            statement="The website must include an inquiry form.",
+            classification=Classification.UNCLEAR,
+            modality=Modality.MANDATORY,
+            scope_direction=ScopeDirection.INCLUSION,
+            evidence_spans=[_span("doc_fu", "inquiry form", 0)],
+        )
+    ]
+    changes, merged, _, _ = compare_follow_up_to_baseline(
+        baseline=baseline,
+        follow_up_reqs=fu_reqs,
+    )
+    assert len(changes) == 1
+    assert changes[0].change_type == "duplicate"
+    assert changes[0].approval_status == "needs_clarification"
+    assert len(merged) == 1

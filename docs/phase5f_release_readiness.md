@@ -44,3 +44,22 @@ Executed via `backend/scripts/run_phase5f_eval.py` against `backend/tests/fixtur
 - **Frontend**: `eslint` passed (`0` errors); `tsc --noEmit` passed (`0` errors); `vitest` **7 files, 27 passed, 0 failed**; `vite build` passed with dynamic imports isolating `vendor-ocr` (`14.68 kB`), `vendor-docx` (`305.49 kB`), `vendor-pdfjs` (`501.34 kB`), and `vendor-pdflib` (`1,008.94 kB`) from the initial `211.11 kB` app bundle.
 - **Dependency Audit (`npm audit --audit-level=high`)**: `0` vulnerabilities in newly added production dependencies (`pdfjs-dist`, `mammoth`, `tesseract.js`, `pdf-lib`, `@pdf-lib/fontkit`); 8 existing advisories remain confined to devDependencies (`vitest`, `jsdom`, `vite`, `esbuild`).
 - **Docker Compose**: `docker compose config --quiet` exited `0`.
+
+
+---
+
+## 4. Phase 5F.1 Targeted Release Corrections & Verification
+
+- **Timeout Budget Fix**: Increased `REQUEST_TIMEOUT_SECONDS` default from `40s` to `60s` in `config.py` / `render.yaml` and nginx `proxy_read_timeout` to `75s` in `frontend/Dockerfile` to accommodate two sequential `25s` LLM stages (`extract` + `semantic_verify`) without exceeding the `75s` frontend timeout.
+- **Targeted Live Retest (`qwen4-35b-a3b`)**:
+  - `vague_02`: **Passed** (`39,457.3 ms`, `7` requirements, `2` provider calls).
+  - `scope_unseen_2` (explicit removal): **Passed** (`explicit_removal_requested`).
+  - `scope_01`, `scope_04`, `scope_unseen_1`: Follow-up paraphrases remained `unclear` under the strict semantic evidence gate (never forced into `confirmed`/`modified`). Added deterministic `duplicate` handling for unclear-to-unclear paraphrases in `scope_change/engine.py` (`test_scope_engine_unclear_paraphrase_is_duplicate_and_timeout_budget`).
+- **Bounded 6-Case Extraction P/R/F1 (`vague_01`, `struct_01`, `cond_01`, `contra_03`, `multi_01`, `multi_05`)**:
+  - Extraction Precision: `28 / 38` (`0.7368`)
+  - Extraction Recall: `16 / 17` (`0.9412`)
+  - Extraction F1: `0.8266`
+  - Confirmed Precision: `13 / 21` (`0.6190`)
+- **Docker Compose Verification**: Built and ran both containers cleanly (`meet_and_hack-backend-1` healthy `200`, `meet_and_hack-frontend-1` healthy `200`).
+- **Final Regression Counts**: Backend `84 passed, 0 failed` (`ruff` clean); Frontend `27 passed, 0 failed` (`eslint`, `tsc`, `vite build` clean).
+- **Pilot Testing**: Five-user pilot guide prepared (`docs/pilot_testing_guide.md`); participant results remain pending until real user testing is conducted.

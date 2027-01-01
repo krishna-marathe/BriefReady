@@ -241,8 +241,38 @@ def compare_follow_up_to_baseline(
                 best_score = score
                 best_idx = idx
 
-        # Unclear follow-up stays unresolved
+        # Unclear follow-up: check for semantic paraphrase of an unclear baseline item
         if fu.classification == Classification.UNCLEAR:
+            matched_base = (
+                validated_baseline[best_idx] if best_idx >= 0 and best_score >= 0.55 else None
+            )
+            if (
+                matched_base is not None
+                and matched_base.classification == Classification.UNCLEAR
+                and re.findall(r"\d+(?:\.\d+)?", matched_base.statement)
+                == re.findall(r"\d+(?:\.\d+)?", fu.statement)
+                and matched_base.modality == fu.modality
+            ):
+                matched_baseline_ids.add(matched_base.id)
+                changes.append(
+                    ScopeChangeItem(
+                        id=next_change_id(),
+                        requirement_id=matched_base.id,
+                        previous_statement=matched_base.statement,
+                        proposed_statement=fu.statement,
+                        change_type="duplicate",
+                        baseline_evidence=matched_base.evidence_spans,
+                        follow_up_evidence=fu.evidence_spans,
+                        explanation=(
+                            "Semantically matches existing unclear baseline requirement; "
+                            "kept unresolved without duplicating."
+                        ),
+                        impact_assessments=_assess_impacts(change_type="duplicate", req=fu),
+                        approval_status="needs_clarification",
+                    )
+                )
+                continue
+
             new_id = next_req_id()
             unclear_rec = fu.model_copy(update={"id": new_id})
             merged_reqs.append(unclear_rec)
