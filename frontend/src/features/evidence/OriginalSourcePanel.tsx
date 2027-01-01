@@ -27,6 +27,7 @@ export function OriginalSourcePanel({
     activeEvidenceKey,
     clientReplies,
     approvalRecords,
+    scopeComparisonResult,
     selectRequirementEvidence,
   } = useWorkspaceStore();
   const activeMarkRef = useRef<HTMLElement | null>(null);
@@ -60,8 +61,16 @@ export function OriginalSourcePanel({
         timestamp: app.approval_date,
       });
     });
+    if (scopeComparisonResult?.follow_up_document) {
+      list.push({
+        id: scopeComparisonResult.follow_up_document.id,
+        label: "Follow-up Scope Change",
+        sourceType: "scope_follow_up",
+        rawText: scopeComparisonResult.follow_up_document.raw_text,
+      });
+    }
     return list;
-  }, [approvalRecords, clientReplies, sourceDocument]);
+  }, [approvalRecords, clientReplies, scopeComparisonResult, sourceDocument]);
 
   const [activeSourceId, setActiveSourceId] = useState<string>(sourceDocument.id);
 
