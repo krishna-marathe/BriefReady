@@ -36,11 +36,14 @@ from app.providers.exceptions import (
 from app.schemas.analysis import (
     AnalysisRequest,
     AnalysisResult,
+    ProfileSwitchPreviewRequest,
+    ProfileSwitchPreviewResponse,
     RevalidationPreviewResponse,
     RevalidationRequest,
     ValidationAudit,
 )
 from app.schemas.common import Classification, RequirementCategory, ScopeDirection
+from app.schemas.project import ProjectContext
 from app.schemas.requirement import Conflict, Requirement
 from app.schemas.scope_change import ScopeComparisonRequest, ScopeComparisonResponse
 from app.schemas.source import PrivacyWarning
@@ -364,6 +367,7 @@ class AnalysisService:
             profile=active_profile,
             requirements=final_reqs,
             raw_text=source_doc.raw_text,
+            check_config=request.check_config,
         )
         question_res = generate_questions(
             requirements=final_reqs,
@@ -384,6 +388,7 @@ class AnalysisService:
             questions=question_res.primary_questions,
             conflicts=conflicts,
             raw_text=source_doc.raw_text,
+            check_config=request.check_config,
         )
         risks = detect_project_risks(
             requirements=final_reqs,
@@ -580,6 +585,7 @@ class AnalysisService:
             profile=active_profile,
             requirements=updated_reqs,
             raw_text=combined_text,
+            check_config=request.check_config,
         )
         question_res = generate_questions(
             requirements=updated_reqs,
@@ -599,6 +605,7 @@ class AnalysisService:
             questions=question_res.primary_questions,
             conflicts=conflicts,
             raw_text=combined_text,
+            check_config=request.check_config,
         )
         risks = detect_project_risks(
             requirements=updated_reqs,
@@ -867,4 +874,105 @@ class AnalysisService:
             proposed_analysis=proposed_analysis,
             privacy_warnings=fu_doc.privacy_warnings,
             processing_notice=proposed_analysis.processing_notice,
+        )
+
+    def preview_profile_switch(
+        self,
+        request: ProfileSwitchPreviewRequest,
+        *,
+        request_id: str | None = None,
+    ) -> ProfileSwitchPreviewResponse:
+        """Deterministically preview profile or check customization changes without LLM calls.
+
+        Preserves source_document, all verified requirements (never silently deletes confirmed
+        scope), conflicts, and ambiguities.
+        """
+        req_id = request_id or f"req_{uuid.uuid4().hex[:12]}"
+        prev = request.previous_analysis
+        target_profile = self._profile_service.get_profile(request.target_profile_id)
+
+        missing_decisions = detect_missing_decisions(
+            profile=target_profile,
+            requirements=prev.requirements,
+            raw_text=prev.source_document.raw_text,
+            check_config=request.check_config,
+        )
+        question_res = generate_questions(
+            requirements=prev.requirements,
+            missing_decisions=missing_decisions,
+            profile_id=target_profile.profile_id,
+        )
+        brief = build_project_brief(
+            requirements=prev.requirements,
+            missing_decisions=missing_decisions,
+            profile_name=target_profile.name,
+        )
+        checklist = build_deliverables_checklist(prev.requirements)
+        readiness = evaluate_project_readiness(
+            profile=target_profile,
+            requirements=prev.requirements,
+            missing_decisions=missing_decisions,
+            questions=question_res.primary_questions,
+            conflicts=prev.conflicts,
+            raw_text=prev.source_document.raw_text,
+            check_config=request.check_config,
+        )
+        risks = detect_project_risks(
+            requirements=prev.requirements,
+            ambiguities=prev.ambiguities,
+            conflicts=prev.conflicts,
+            missing_decisions=missing_decisions,
+        )
+
+        prev_gap_keys = {m.field_key for m in prev.missing_decisions}
+        new_gap_keys = {m.field_key for m in missing_decisions}
+        added_missing = [m for m in missing_decisions if m.field_key not in prev_gap_keys]
+        removed_missing = [m for m in prev.missing_decisions if m.field_key not in new_gap_keys]
+
+        prev_q_texts = {q.question for q in prev.questions}
+        new_q_texts = {q.question for q in question_res.primary_questions}
+        added_qs = [q for q in question_res.primary_questions if q.question not in prev_q_texts]
+        removed_qs = [q for q in prev.questions if q.question not in new_q_texts]
+
+        confirmed_count = sum(
+            1 for r in prev.requirements if r.classification == Classification.CONFIRMED
+        )
+
+        proposed_analysis = prev.model_copy(
+            update={
+                "request_id": req_id,
+                "project_context": ProjectContext(
+                    profile_id=target_profile.profile_id,
+                    profile_name=target_profile.name,
+                    selection_source="user_selected",
+                    confidence_note=(
+                        f"Switched to {target_profile.name} profile with preserved "
+                        "verified requirements and evidence."
+                    ),
+                ),
+                "missing_decisions": missing_decisions,
+                "questions": question_res.primary_questions,
+                "secondary_questions": question_res.secondary_questions,
+                "deliverables_checklist": checklist,
+                "brief": brief,
+                "readiness": readiness,
+                "risks": risks,
+            }
+        )
+
+        return ProfileSwitchPreviewResponse(
+            request_id=req_id,
+            previous_profile_id=prev.project_context.profile_id,
+            target_profile_id=target_profile.profile_id,
+            target_profile_name=target_profile.name,
+            added_missing_decisions=added_missing,
+            removed_missing_decisions=removed_missing,
+            added_questions=added_qs,
+            removed_questions=removed_qs,
+            previous_readiness_score=prev.readiness.score,
+            proposed_readiness_score=readiness.score,
+            previous_risk_count=len(prev.risks),
+            proposed_risk_count=len(risks),
+            confirmed_requirements_preserved=confirmed_count,
+            proposed_analysis=proposed_analysis,
         )

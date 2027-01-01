@@ -280,6 +280,28 @@ ReadinessLevel: "Not Ready" | "Needs Clarification" | "Ready for Estimate"
 ```
 **Response `200 OK`** (`ScopeComparisonResponse`): Validates `baseline.requirements` against `baseline.source_document.raw_text`, extracts and gates follow-up evidence, classifies changes (`added`, `modified`, `explicit_removal_requested`, `unchanged`, `duplicate`, `conflicting`, `unclear`), computes qualitative `impact_summary`, and returns `proposed_analysis` + `comparison_token` for side-by-side review before applying.
 
+### `POST /api/v1/profiles/preview-switch` *(Phase 6A — Implemented)*
+**Request Body** (`ProfileSwitchPreviewRequest`):
+```json
+{
+  "previous_analysis": { "...": "Current AnalysisResult" },
+  "target_profile_id": "ecommerce",
+  "check_config": {
+    "enabled_checks": ["budget", "accessibility"],
+    "disabled_checks": [],
+    "custom_checks": [
+      {
+        "key": "gdpr_consent",
+        "label": "GDPR Cookie Consent",
+        "description": "Whether EU cookie consent is required.",
+        "priority": "P1"
+      }
+    ]
+  }
+}
+```
+**Response `200 OK`** (`ProfileSwitchPreviewResponse`): Deterministically (zero LLM calls) recomputes `missing_decisions`, `questions`, `risks`, `readiness`, `brief`, and `deliverables_checklist` under `target_profile_id` and `check_config` while preserving `source_document`, all verified `requirements` (including `confirmed` scope and `evidence_spans`), `conflicts`, and `ambiguities`. Also, `check_config` is accepted as an optional field on `POST /api/v1/analyze` and `POST /api/v1/revalidate`.
+
 ---
 
 ## 4. Standard Error Contract

@@ -1,8 +1,98 @@
 """Context-aware missing decision detection over validated requirements."""
 
-from app.schemas.common import Classification, RequirementCategory, ScopeDirection
+from app.schemas.analysis import ProjectCheckConfig
+from app.schemas.common import Classification, PriorityLevel, RequirementCategory, ScopeDirection
 from app.schemas.project import DecisionField, ProjectProfile
 from app.schemas.requirement import MissingDecision, Requirement
+
+_ESSENTIAL_FIELD_KEYS = {
+    "timeline",
+    "core_deliverables",
+    "required_pages",
+    "functional_features",
+    "product_catalogue",
+    "design_deliverables",
+}
+
+OPTIONAL_CHECK_CATALOG: dict[str, DecisionField] = {
+    "budget": DecisionField(
+        key="budget",
+        label="Budget",
+        description="Allocated budget range or commercial constraints.",
+        priority=PriorityLevel.P2,
+        applicable_by_default=True,
+    ),
+    "timeline": DecisionField(
+        key="timeline",
+        label="Timeline",
+        description="Target launch date, milestones, or review windows.",
+        priority=PriorityLevel.P1,
+        applicable_by_default=True,
+    ),
+    "revision_rounds": DecisionField(
+        key="revision_rounds",
+        label="Revision limits",
+        description="Number of included design/implementation revision rounds and approver.",
+        priority=PriorityLevel.P2,
+        applicable_by_default=True,
+    ),
+    "content_ownership": DecisionField(
+        key="content_ownership",
+        label="Content ownership",
+        description="Who provides written copy, images, brand assets, and translations.",
+        priority=PriorityLevel.P1,
+        applicable_by_default=True,
+    ),
+    "hosting_responsibility": DecisionField(
+        key="hosting_responsibility",
+        label="Hosting and domain",
+        description="Who owns domain registration, DNS, SSL, and hosting setup.",
+        priority=PriorityLevel.P2,
+        applicable_by_default=True,
+    ),
+    "maintenance_support": DecisionField(
+        key="maintenance_support",
+        label="Maintenance and support",
+        description="Post-launch maintenance, SLA, backups, and ongoing support expectations.",
+        priority=PriorityLevel.P2,
+        applicable_by_default=True,
+    ),
+    "user_roles_auth": DecisionField(
+        key="user_roles_auth",
+        label="User authentication",
+        description="User roles, permissions, login methods, and access control.",
+        priority=PriorityLevel.P1,
+        applicable_by_default=True,
+    ),
+    "accessibility": DecisionField(
+        key="accessibility",
+        label="Accessibility",
+        description="Target accessibility standards (e.g., WCAG 2.1 AA, keyboard navigation).",
+        priority=PriorityLevel.P2,
+        applicable_by_default=True,
+    ),
+    "integrations_apis": DecisionField(
+        key="integrations_apis",
+        label="Technical integrations",
+        description="Required third-party APIs, webhooks, CRM, or payment integrations.",
+        priority=PriorityLevel.P2,
+        applicable_by_default=True,
+    ),
+    "acceptance_criteria": DecisionField(
+        key="acceptance_criteria",
+        label="Acceptance criteria",
+        description="Definition of done, browser/device support, and sign-off process.",
+        priority=PriorityLevel.P2,
+        applicable_by_default=True,
+    ),
+    "deployment_responsibility": DecisionField(
+        key="deployment_responsibility",
+        label="Deployment responsibility",
+        description="Who handles production deployment, CI/CD, environment setup, and handover.",
+        priority=PriorityLevel.P2,
+        applicable_by_default=True,
+    ),
+}
 
 _FIELD_COVERAGE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "required_pages": ("page", "pages", "screen", "screens", "home", "about", "contact"),
@@ -52,6 +142,16 @@ _FIELD_COVERAGE_KEYWORDS: dict[str, tuple[str, ...]] = {
     "core_deliverables": ("website", "app", "portal", "dashboard", "api", "script", "logo"),
     "scope_boundaries": ("no ", "exclude", "out of scope", "without"),
     "client_responsibilities": ("client will", "we will", "provide", "supply"),
+    "maintenance_support": ("maintenance", "support", "sla", "retainer", "post-launch", "backup"),
+    "accessibility": ("accessibility", "wcag", "a11y", "screen reader", "aria"),
+    "deployment_responsibility": (
+        "deploy",
+        "deployment",
+        "ci/cd",
+        "release",
+        "handover",
+        "handoff",
+    ),
 }
 
 
@@ -87,18 +187,69 @@ def _is_field_covered_or_excluded(
     return False
 
 
+def _resolve_effective_fields(
+    profile: ProjectProfile,
+    check_config: ProjectCheckConfig | None,
+) -> list[DecisionField]:
+    """Combine profile decision fields with user-enabled optional and custom checks."""
+    if check_config is None:
+        return list(profile.decision_fields)
+
+    enabled = set(check_config.enabled_checks)
+    disabled = set(check_config.disabled_checks) - _ESSENTIAL_FIELD_KEYS
+
+    effective: list[DecisionField] = []
+    seen_keys: set[str] = set()
+
+    for field in profile.decision_fields:
+        if field.key in disabled:
+            continue
+        if field.key in enabled and not field.applicable_by_default:
+            effective.append(field.model_copy(update={"applicable_by_default": True}))
+        else:
+            effective.append(field)
+        seen_keys.add(field.key)
+
+    for key in check_config.enabled_checks:
+        if key in seen_keys or key in disabled:
+            continue
+        catalog_field = OPTIONAL_CHECK_CATALOG.get(key)
+        if catalog_field is not None:
+            effective.append(catalog_field)
+            seen_keys.add(key)
+
+    for custom in check_config.custom_checks:
+        if custom.key in seen_keys or custom.key in disabled:
+            continue
+        effective.append(
+            DecisionField(
+                key=custom.key,
+                label=custom.label,
+                description=custom.description,
+                priority=custom.priority,
+                applicable_by_default=True,
+            )
+        )
+        seen_keys.add(custom.key)
+
+    return effective
+
+
 def detect_missing_decisions(
     *,
     profile: ProjectProfile,
     requirements: list[Requirement],
     raw_text: str,
+    check_config: ProjectCheckConfig | None = None,
 ) -> list[MissingDecision]:
     """Identify genuinely unresolved profile decision fields without inventing client facts."""
     raw_lower = raw_text.lower()
     missing: list[MissingDecision] = []
     counter = 1
 
-    for field in profile.decision_fields:
+    effective_fields = _resolve_effective_fields(profile, check_config)
+
+    for field in effective_fields:
         if _is_field_covered_or_excluded(field, requirements, raw_lower):
             continue
 

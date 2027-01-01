@@ -56,6 +56,23 @@ class ProjectRisk(BaseModel):
     recommended_action: str = Field(..., min_length=1, max_length=300)
 
 
+class CustomCheckInput(BaseModel):
+    """Project-specific custom decision check defined by the user (Phase 6A)."""
+
+    key: str = Field(..., min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9_]*$")
+    label: str = Field(..., min_length=1, max_length=120)
+    description: str = Field(..., min_length=1, max_length=400)
+    priority: PriorityLevel = PriorityLevel.P2
+
+
+class ProjectCheckConfig(BaseModel):
+    """Customizable project check configuration for gap detection and readiness (Phase 6A)."""
+
+    enabled_checks: list[str] = Field(default_factory=list, max_length=32)
+    disabled_checks: list[str] = Field(default_factory=list, max_length=32)
+    custom_checks: list[CustomCheckInput] = Field(default_factory=list, max_length=20)
+
+
 class AnalysisRequest(BaseModel):
     """Request payload for POST /api/v1/analyze."""
 
@@ -63,6 +80,7 @@ class AnalysisRequest(BaseModel):
     profile_id: str | None = Field(default=None, min_length=1, max_length=64)
     acknowledge_hosted_processing: bool = False
     confirm_relevance: bool = False
+    check_config: ProjectCheckConfig | None = None
 
 
 class ValidationAudit(BaseModel):
@@ -138,6 +156,7 @@ class RevalidationRequest(BaseModel):
     previous_analysis: AnalysisResult
     client_replies: list[ClientReplyRecord] = Field(..., min_length=1, max_length=20)
     acknowledge_hosted_processing: bool = False
+    check_config: ProjectCheckConfig | None = None
 
 
 class RequirementTransition(BaseModel):
@@ -168,3 +187,30 @@ class RevalidationPreviewResponse(BaseModel):
     processing_notice: str = Field(
         default="Revalidated using deterministic evidence checks and configured hosted AI."
     )
+
+
+class ProfileSwitchPreviewRequest(BaseModel):
+    """Request payload for deterministic post-analysis profile/check preview (Phase 6A)."""
+
+    previous_analysis: AnalysisResult
+    target_profile_id: str = Field(..., min_length=1, max_length=64)
+    check_config: ProjectCheckConfig | None = None
+
+
+class ProfileSwitchPreviewResponse(BaseModel):
+    """Deterministic preview of profile/check impact on gaps, risks, and readiness."""
+
+    request_id: str = Field(..., min_length=1, max_length=128)
+    previous_profile_id: str
+    target_profile_id: str
+    target_profile_name: str
+    added_missing_decisions: list[MissingDecision] = Field(default_factory=list)
+    removed_missing_decisions: list[MissingDecision] = Field(default_factory=list)
+    added_questions: list[ClarificationQuestion] = Field(default_factory=list)
+    removed_questions: list[ClarificationQuestion] = Field(default_factory=list)
+    previous_readiness_score: int = Field(..., ge=0, le=100)
+    proposed_readiness_score: int = Field(..., ge=0, le=100)
+    previous_risk_count: int = Field(..., ge=0)
+    proposed_risk_count: int = Field(..., ge=0)
+    confirmed_requirements_preserved: int = Field(..., ge=0)
+    proposed_analysis: AnalysisResult

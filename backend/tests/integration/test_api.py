@@ -23,7 +23,7 @@ def test_backend_starts_without_llm_key_and_health_succeeds() -> None:
         data = resp.json()
         assert data["status"] == "ok"
         assert data["app_name"] == "BriefReady API"
-        assert data["app_version"] == "0.1.0"
+        assert data["app_version"] == "2.1.0"
         assert "llm_api_key" not in data
         assert "X-Request-ID" in resp.headers
         assert resp.headers["X-Content-Type-Options"] == "nosniff"

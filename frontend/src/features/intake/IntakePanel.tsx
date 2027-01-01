@@ -13,7 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { extractDocumentText } from "@/features/intake/documentImporter";
-import { runLivePreAnalysis } from "@/features/intake/livePreAnalysis";
+import { CustomChecksPanel } from "@/features/intake/CustomChecksPanel";
+import { evaluateInputQuality, runLivePreAnalysis } from "@/features/intake/livePreAnalysis";
 import { runScreenshotOcr } from "@/features/intake/screenshotOcr";
 import {
   createVoiceRecognizer,
@@ -52,12 +53,19 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
     selectedProfileId,
     acknowledgeHostedProcessing,
     status,
+    checkConfig,
     setRawText,
     setSelectedProfileId,
     setAcknowledgeHostedProcessing,
+    toggleOptionalCheck,
+    addCustomCheck,
+    removeCustomCheck,
+    resetCheckConfigToDefaults,
     submitAnalysis,
     resetWorkspace,
   } = useWorkspaceStore();
+
+  const [showCustomChecks, setShowCustomChecks] = useState(false);
 
   const charCount = rawText.length;
   const trimmedLen = rawText.trim().length;
@@ -166,8 +174,14 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
     () => runLivePreAnalysis(debouncedText, profiles, selectedProfileId),
     [debouncedText, profiles, selectedProfileId],
   );
+  const inputQuality = useMemo(() => evaluateInputQuality(debouncedText), [debouncedText]);
+  const liveQualityForSubmit = useMemo(() => evaluateInputQuality(rawText), [rawText]);
+  const activeProfileForChecks =
+    profiles.find((p) => p.profile_id === (selectedProfileId ?? liveHints.inferredProfileId)) ??
+    profiles[0];
   const showLiveHints =
     debouncedText.trim().length >= 5 &&
+    inputQuality.status !== "invalid" &&
     (liveHints.vaguePhrases.length > 0 ||
       liveHints.detectedSignals.length > 0 ||
       liveHints.missingProfileDecisions.length > 0);
@@ -176,6 +190,7 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
   const canSubmit =
     trimmedLen >= MIN_CHARS &&
     !isTooLong &&
+    liveQualityForSubmit.status !== "invalid" &&
     acknowledgeHostedProcessing &&
     status !== "loading";
 
@@ -364,6 +379,22 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
           </div>
         </div>
 
+        {/* Deterministic Input Quality Detection */}
+        {trimmedLen > 0 && inputQuality.status !== "valid" && inputQuality.message && (
+          <div
+            role="status"
+            data-testid="input-quality-banner"
+            className={`rounded-md border px-3 py-2 text-xs space-y-1 ${
+              inputQuality.status === "invalid"
+                ? "border-rose-200 bg-rose-50 text-rose-900"
+                : "border-amber-200 bg-amber-50 text-amber-900"
+            }`}
+          >
+            <p className="font-semibold">{inputQuality.message}</p>
+            {inputQuality.suggestion && <p>{inputQuality.suggestion}</p>}
+          </div>
+        )}
+
         {/* Live deterministic pre-analysis hints (zero LLM calls) */}
         {showLiveHints && (
           <section
@@ -464,6 +495,29 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
               provider for requirement extraction and verification, and contains no secrets.
             </label>
           </div>
+        </div>
+
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowCustomChecks((v) => !v)}
+            aria-expanded={showCustomChecks}
+            className="text-xs font-medium text-brand-700 hover:text-brand-800 underline underline-offset-2"
+          >
+            {showCustomChecks
+              ? "Hide customizable project checks"
+              : "Customize project checks (budget, timeline, accessibility, custom...)"}
+          </button>
+          {showCustomChecks && (
+            <CustomChecksPanel
+              profile={activeProfileForChecks}
+              checkConfig={checkConfig}
+              onToggleCheck={toggleOptionalCheck}
+              onAddCustomCheck={addCustomCheck}
+              onRemoveCustomCheck={removeCustomCheck}
+              onResetDefaults={resetCheckConfigToDefaults}
+            />
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

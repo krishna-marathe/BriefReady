@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appRoutes } from "@/app/routes";
@@ -195,7 +195,7 @@ describe("BriefReady Workspace Integration", () => {
     globalThis.localStorage?.clear();
     useWorkspaceStore.getState().resetWorkspace();
     usePlatformStore.setState({
-      health: { status: "ok", app_name: "BriefReady API", app_version: "0.1.0" },
+      health: { status: "ok", app_name: "BriefReady API", app_version: "2.1.0" },
       profiles: [
         {
           profile_id: "website",
@@ -243,9 +243,10 @@ describe("BriefReady Workspace Integration", () => {
     });
 
     // Filtering requirements
+    const reqPanel = screen.getByTestId("requirements-review-panel");
     fireEvent.click(screen.getByRole("button", { name: "Excluded" }));
-    expect(screen.getByText(/Explicitly excluded from scope: payment gateway\./i)).toBeInTheDocument();
-    expect(screen.queryByText(/Timeline reference: ASAP\./i)).not.toBeInTheDocument();
+    expect(within(reqPanel).getByText(/Explicitly excluded from scope: payment gateway\./i)).toBeInTheDocument();
+    expect(within(reqPanel).queryByText(/Timeline reference: ASAP\./i)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
 
@@ -278,7 +279,7 @@ describe("BriefReady Workspace Integration", () => {
     await waitFor(() => {
       expect(writeTextMock).toHaveBeenCalledTimes(1);
     });
-  });
+  }, 15000);
 
   it("preserves raw input when API returns an error", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(

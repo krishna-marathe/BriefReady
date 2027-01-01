@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { FolderKanban, PlusCircle, RotateCcw } from "lucide-react";
+import { ArrowRightLeft, Check, FolderKanban, PlusCircle, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AcceptanceCriteriaPanel } from "@/features/acceptance/AcceptanceCriteriaPanel";
 import { AnalysisLoadingAndError } from "@/features/analysis/AnalysisLoadingAndError";
+import { ProfileSwitchPanel } from "@/features/analysis/ProfileSwitchPanel";
 import { ReadinessCard } from "@/features/analysis/ReadinessCard";
+import { RecommendedActionsPanel } from "@/features/analysis/RecommendedActionsPanel";
+import type { RecommendedAction } from "@/features/analysis/recommendedActions";
 import { RisksPanel } from "@/features/analysis/RisksPanel";
 import { BriefEditorPanel } from "@/features/brief/BriefEditorPanel";
 import { ChecklistPanel } from "@/features/checklist/ChecklistPanel";
@@ -35,9 +38,52 @@ type OutputTab =
 
 export function WorkspacePage() {
   const { profiles, loadPlatformStatus } = usePlatformStore();
-  const { analysisResult, activeProjectName, resetWorkspace } = useWorkspaceStore();
+  const {
+    analysisResult,
+    activeProjectName,
+    scopeComparisonResult,
+    revalidationStatus,
+    revalidationPreview,
+    applyRevalidationPreview,
+    cancelRevalidationPreview,
+    selectRequirementEvidence,
+    setActiveFilter,
+    setHighlightedRiskId,
+    setHighlightedQuestionId,
+    resetWorkspace,
+  } = useWorkspaceStore();
   const [activeTab, setActiveTab] = useState<OutputTab>("brief");
   const [showDashboard, setShowDashboard] = useState(false);
+  const [showProfileSwitch, setShowProfileSwitch] = useState(false);
+
+  const handleNavigateAction = (action: RecommendedAction) => {
+    if (action.targetType === "requirement") {
+      setActiveFilter("all");
+      selectRequirementEvidence(action.targetId, action.evidenceSpan ?? null);
+    } else if (action.targetType === "missing_decision") {
+      setActiveFilter("missing");
+      selectRequirementEvidence(action.targetId, null);
+      window.setTimeout(() => {
+        document.getElementById(`req-card-${action.targetId}`)?.scrollIntoView?.({
+          behavior: "smooth",
+          block: "nearest",
+        });
+      }, 50);
+    } else if (action.targetType === "question") {
+      setHighlightedQuestionId(action.targetId);
+      setActiveTab("questions");
+    } else if (action.targetType === "risk") {
+      setHighlightedRiskId(action.targetId);
+      window.setTimeout(() => {
+        document.getElementById(`risk-card-${action.targetId}`)?.scrollIntoView?.({
+          behavior: "smooth",
+          block: "nearest",
+        });
+      }, 50);
+    } else if (action.targetType === "scope_change") {
+      setActiveTab("scope");
+    }
+  };
 
   useEffect(() => {
     if (profiles.length === 0) {
@@ -80,6 +126,18 @@ export function WorkspacePage() {
             {showDashboard ? "Back to Review" : "Projects Dashboard"}
           </Button>
           <DraftsDrawer />
+          {analysisResult && !showDashboard && (
+            <Button
+              type="button"
+              variant={showProfileSwitch ? "default" : "outline"}
+              size="sm"
+              onClick={() => setShowProfileSwitch((v) => !v)}
+              data-testid="toggle-profile-switch"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Switch Profile / Checks
+            </Button>
+          )}
           {analysisResult && !showDashboard && (
             <Button
               type="button"
@@ -160,6 +218,72 @@ export function WorkspacePage() {
                 {analysisResult.validation_audit.candidates_rejected > 0 &&
                   ` (${analysisResult.validation_audit.candidates_rejected} ungrounded candidate(s) rejected by evidence gate.)`}
               </p>
+
+              {showProfileSwitch && (
+                <ProfileSwitchPanel
+                  analysis={analysisResult}
+                  profiles={profiles}
+                  onClose={() => setShowProfileSwitch(false)}
+                />
+              )}
+
+              {revalidationStatus === "preview" && revalidationPreview && (
+                <div
+                  data-testid="inline-revalidation-preview-banner"
+                  className="rounded-lg border border-brand-300 bg-brand-50/70 p-4 space-y-2.5 text-xs print:hidden"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-slate-900">
+                      Review Clarification Changes Before Applying ({revalidationPreview.transitions.length}{" "}
+                      proposed transition(s))
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button type="button" size="sm" onClick={applyRevalidationPreview}>
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        Apply Verified Changes
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={cancelRevalidationPreview}
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    {revalidationPreview.transitions.map((tr) => (
+                      <div
+                        key={tr.id}
+                        className="rounded border border-slate-200 bg-white px-3 py-2 space-y-0.5"
+                      >
+                        <p className="font-medium text-slate-900">
+                          {tr.previous_classification ?? "missing"} &rarr;{" "}
+                          <span className="text-brand-700">{tr.proposed_classification}</span>:{" "}
+                          {tr.proposed_statement}
+                        </p>
+                        <p className="text-slate-600">{tr.explanation}</p>
+                        {tr.supporting_evidence[0] && (
+                          <p className="text-slate-500 italic">
+                            Evidence: &ldquo;{tr.supporting_evidence[0].quote}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Phase 6A: Context-Aware Recommended Actions */}
+              <div className="print:hidden">
+                <RecommendedActionsPanel
+                  analysis={analysisResult}
+                  scopeComparison={scopeComparisonResult}
+                  onNavigateAction={handleNavigateAction}
+                />
+              </div>
 
               {/* Main 3-column desktop / stacked mobile layout */}
               <div className="grid gap-6 lg:grid-cols-12">
