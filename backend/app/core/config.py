@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = Field(default="BriefReady API", min_length=1, max_length=100)
-    app_version: str = Field(default="2.1.0", min_length=1, max_length=32)
+    app_version: str = Field(default="2.2.0", min_length=1, max_length=32)
     environment: Literal["development", "test", "production"] = "development"
 
     api_host: str = "127.0.0.1"

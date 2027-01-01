@@ -140,6 +140,25 @@ describe("Phase 6B Enhancements", () => {
     expect(blocked.blockers.length).toBe(1);
     expect(blocked.hasRecordedClientApproval).toBe(false);
 
+    const needsClarification = evaluateDefinitionOfReady({
+      analysis: makeAnalysis({
+        readiness: {
+          level: "Needs Clarification",
+          confirmed_count: 2,
+          unclear_count: 1,
+          missing_count: 1,
+          p1_blocker_count: 0,
+          summary: "Needs clarification",
+          score: 55,
+          max_score: 100,
+        },
+      }),
+      versionSnapshots: [],
+      approvalRecords: [],
+    });
+    expect(needsClarification.status).toBe("Needs Clarification");
+    expect(needsClarification.blockers.length).toBe(0);
+
     // Ready for Kickoff Review without client approval must still say No Client Approval Recorded
     const readyNoApproval = evaluateDefinitionOfReady({
       analysis: makeAnalysis(),
