@@ -48,7 +48,11 @@ def _is_equivalent(a: CandidateRequirement, b: CandidateRequirement) -> bool:
     qb = _norm_quote(b.proposed_quote)
     if not qa or not qb:
         return False
-    return qa == qb
+    if qa == qb:
+        return True
+    # Subsumption: generic deterministic quote ("website", "contact form") inside richer AI quote
+    shorter, longer = (qa, qb) if len(qa) <= len(qb) else (qb, qa)
+    return bool(re.search(rf"\b{re.escape(shorter)}\b", longer))
 
 
 def _pick_more_precise(det: CandidateRequirement, ai: CandidateRequirement) -> CandidateRequirement:
@@ -58,10 +62,13 @@ def _pick_more_precise(det: CandidateRequirement, ai: CandidateRequirement) -> C
     owner = det.owner if det.owner.value != "unspecified" else ai.owner
     ambiguity_note = det.ambiguity_note or ai.ambiguity_note
     # Keep deterministic statement if AI is shorter; otherwise keep richer AI statement
-    statement = ai.statement if len(ai.statement) >= len(det.statement) else det.statement
+    use_ai = len(ai.statement) >= len(det.statement)
+    statement = ai.statement if use_ai else det.statement
+    proposed_quote = ai.proposed_quote if use_ai and ai.proposed_quote else det.proposed_quote
     return det.model_copy(
         update={
             "statement": statement,
+            "proposed_quote": proposed_quote,
             "modality": modality,
             "condition": condition,
             "owner": owner,
@@ -83,6 +90,22 @@ def reconcile_candidates(
         matched_idx: int | None = None
         for idx, existing in enumerate(merged):
             if _is_equivalent(existing, ai_cand):
+                matched_idx = idx
+                break
+
+            # If a generic deterministic INCLUSION quote ("booking") is inside an AI EXCLUSION
+            # quote ("remove booking"), drop the false-positive deterministic inclusion.
+            q_ex = _norm_quote(existing.proposed_quote)
+            q_ai = _norm_quote(ai_cand.proposed_quote)
+            if (
+                existing.temp_id.startswith("cand_")
+                and existing.scope_direction == ScopeDirection.INCLUSION
+                and ai_cand.scope_direction == ScopeDirection.EXCLUSION
+                and q_ex
+                and q_ai
+                and re.search(rf"\b{re.escape(q_ex)}\b", q_ai)
+            ):
+                merged[idx] = ai_cand
                 matched_idx = idx
                 break
 

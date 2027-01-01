@@ -28,8 +28,10 @@ class _ScopeMockProvider(LLMProvider):
     provider_name = "mock-adaption"
 
     def __init__(self, script: list[dict[str, Any]]) -> None:
-        self._script = list(script)
-        self.calls = 0
+        self._extractions = [s for s in script if "candidates" in s]
+        self._verdicts = [s for s in script if "verdicts" in s]
+        self._ext_idx = 0
+        self._ver_idx = 0
 
     async def generate_structured(
         self,
@@ -43,10 +45,13 @@ class _ScopeMockProvider(LLMProvider):
         max_retries: int = 1,
     ) -> T:
         _ = system_prompt, user_content, model_id, timeout_seconds, max_output_tokens, max_retries
-        idx = min(self.calls, len(self._script) - 1)
-        payload = self._script[idx]
-        self.calls += 1
-        return response_schema.model_validate(payload)
+        if "verdicts" in response_schema.model_fields:
+            idx = min(self._ver_idx, len(self._verdicts) - 1)
+            self._ver_idx += 1
+            return response_schema.model_validate(self._verdicts[idx])
+        idx = min(self._ext_idx, len(self._extractions) - 1)
+        self._ext_idx += 1
+        return response_schema.model_validate(self._extractions[idx])
 
 
 def _span(doc_id: str, quote: str, start: int = 0) -> EvidenceSpan:

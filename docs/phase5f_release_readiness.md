@@ -63,3 +63,34 @@ Executed via `backend/scripts/run_phase5f_eval.py` against `backend/tests/fixtur
 - **Docker Compose Verification**: Built and ran both containers cleanly (`meet_and_hack-backend-1` healthy `200`, `meet_and_hack-frontend-1` healthy `200`).
 - **Final Regression Counts**: Backend `84 passed, 0 failed` (`ruff` clean); Frontend `27 passed, 0 failed` (`eslint`, `tsc`, `vite build` clean).
 - **Pilot Testing**: Five-user pilot guide prepared (`docs/pilot_testing_guide.md`); participant results remain pending until real user testing is conducted.
+
+
+---
+
+## 5. Phase 5F.2 Evaluation Integrity & Confirmed Accuracy Audit
+
+### Why Initial 6-Case Metrics Were Skewed (`28/38` & `13/21 = 61.9%`)
+1. **Many-to-One Matching Bug**: The initial inline script allowed multiple predicted requirements to match the same ground-truth keyword, inflating `TP` (`28`) relative to ground-truth recall (`16/17`). Replaced with strict greedy 1-to-1 bipartite matching (`_one_to_one_match`) in `backend/scripts/run_phase5f_eval.py`.
+2. **Error Analysis of the 8 Unmatched Confirmed Predictions**:
+   - **Duplicate / Granularity Mismatch (5 items)**: `reconciler.py` previously required exact normalized quote equality (`qa == qb`), keeping both generic deterministic items (`"Requested deliverable: website."`) and richer AI items (`"Build a website consisting of 3 pages."`), and in `contra_03` keeping both `"Requested feature: product catalogue."` + `"Build a product catalogue."` and `"Explicitly excluded..."` + `"Payment integration is out of scope."`. Fixed via word-boundary quote subsumption and AI-exclusion precedence in `reconciler.py`.
+   - **Ground Truth Omission (2 items)**: `struct_01` `"Client will provide the logo."` (explicit responsibility) and `contra_03` `"Explicitly excluded from scope: payment integration or user login."` (explicit exclusion) were genuinely supported by verbatim quotes but omitted from `expected_confirmed`.
+   - **Genuine Modality Error (1 item)**: `cond_01` `"Requested feature: booking."` was extracted as `confirmed` with `unspecified` modality instead of inheriting `conditional` (`"if the budget allows"`). Fixed in `deterministic.py` (`_infer_modality_for_segment` now checks `SignalCategory.CONDITION` before `SignalCategory.MODALITY`).
+   - **Hallucinated / Unsupported Claims**: **0 / 21**.
+
+### 10-Case Held-Out Live Adaption (`qwen4-35b-a3b`) Results (1-to-1 Matching)
+Executed on `backend/tests/fixtures/phase5f_heldout_corpus.json` (`10/10` succeeded, `0` timeouts, `24` provider calls, `avg 7,377.7 ms`, `p95 9,945.5 ms`):
+
+| Metric | Target | Observed (Held-Out) | Status |
+|---|---|---|---|
+| Exact Quotation Validity | `100%` | `37 / 37` (`100%`) | Met |
+| Unsupported Confirmed Rate | `0%` | `0` | Met |
+| Extraction Recall | `>= 85%` | `23 / 26` (`88.46%`) | Met |
+| Extraction Precision | `>= 85%` | `23 / 29` (`79.31%`) | Below target (due to atomic splitting of compound sentences) |
+| Confirmed Precision | `>= 95%` | `12 / 14` (`85.71%`) | Improved from `61.90%` -> `85.71%`; below `95%` target due to atomic splitting vs coarse ground truth |
+| Abstention Rate (`unclear/total`) | — | `51.35%` | Conservative evidence gate |
+| Scope Comparison Accuracy | `>= 85%` | `1 / 2` (`50%`) | `ho_09` passed; `ho_10` held as `unclear` by semantic gate |
+
+### Timeout Consistency
+- Backend `request_timeout_seconds`: `60s` (`config.py`, `render.yaml`) > 2 × `llm_timeout_seconds` (`25s`), `llm_max_retries=1`.
+- Nginx reverse proxy `proxy_read_timeout`: `75s` (`frontend/Dockerfile`).
+- Frontend `VITE_API_TIMEOUT_MS`: `75000 ms` (`client.ts`, `.env.production.example`).
