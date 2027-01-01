@@ -153,3 +153,11 @@ Meet_and_Hack/
 1. **Primary Hosted LLM Provider & Model**: Exact provider (e.g., Gemini vs. OpenAI vs. Anthropic) and model ID will be selected after Phase 1 latency/accuracy/JSON-reliability benchmarking.
 2. **Semantic Support Check Mechanism**: Whether semantic over-reach detection uses a second lightweight LLM verification prompt, deterministic NLI/keyword rules, or a hybrid of both.
 3. **Deployment Target**: Specific cloud host for the Round 2 live demo (e.g., Render, Railway, Fly.io, or Vercel + backend container).
+
+
+---
+
+## 7. Phase 5A–5C Evolution (Intelligent Requirement Lifecycle)
+- **Phase 5A**: Added `engines/readiness/scorer.py` (profile-weighted completeness scoring), `engines/risk/detector.py` (8 deterministic delivery risk categories), client-side `livePreAnalysis.ts`, and interactive Unicode code-point evidence highlighting (`evidenceHighlighter.ts`).
+- **Phase 5B**: Added `engines/revalidation/engine.py` and `POST /api/v1/revalidate` for stateless client reply revalidation with preview-before-apply, 4-format question export, and opt-in local clarification history.
+- **Phase 5C**: Added `engines/scope_change/engine.py` (`POST /api/v1/compare-scope`) for semantic scope comparison (`added`, `modified`, `explicit_removal_requested`, `unchanged`, `duplicate`, `conflicting`, `unclear`), qualitative impact assessment, client approval evidence records, and immutable version snapshots with `v1 -> v2` local draft migration.

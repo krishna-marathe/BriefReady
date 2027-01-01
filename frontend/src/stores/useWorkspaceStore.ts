@@ -6,16 +6,23 @@ import type {
 } from "@/features/drafts/draftStorage";
 import { analyzeProjectRequest } from "@/services/api/analyze";
 import { ApiClientError } from "@/services/api/client";
+import { compareScopeRequest } from "@/services/api/compareScope";
 import { revalidateProjectRequest } from "@/services/api/revalidate";
 import type {
   AnalysisResult,
+  ApprovalEvidenceRecord,
+  ApprovalStatus,
   ClarificationHistoryEntry,
   ClarificationQuestion,
   ClientReplyRecord,
   EvidenceSpan,
+  FollowUpMessage,
   PriorityLevel,
+  ProjectBaseline,
+  ProjectVersionSnapshot,
   RequirementCategory,
   RevalidationPreviewResponse,
+  ScopeComparisonResponse,
 } from "@/types/contracts";
 
 export type RequirementFilter =
@@ -51,6 +58,15 @@ interface WorkspaceState {
   revalidationPreview: RevalidationPreviewResponse | null;
   appliedRevalidationTokens: string[];
   clarificationHistory: ClarificationHistoryEntry[];
+
+  baselines: ProjectBaseline[];
+  versionSnapshots: ProjectVersionSnapshot[];
+  approvalRecords: ApprovalEvidenceRecord[];
+  scopeComparisonStatus: "idle" | "loading" | "preview" | "error";
+  scopeComparisonError: ApiClientError | null;
+  scopeComparisonResult: ScopeComparisonResponse | null;
+  changeDecisions: Record<string, ApprovalStatus>;
+  appliedComparisonTokens: string[];
 
   activeFilter: RequirementFilter;
   categoryFilter: "all" | RequirementCategory;
@@ -92,6 +108,17 @@ interface WorkspaceState {
   applyRevalidationPreview: () => void;
   cancelRevalidationPreview: () => void;
 
+  establishBaseline: (label?: string) => void;
+  submitScopeComparison: (params: {
+    followUp: FollowUpMessage;
+    acknowledgeHostedProcessing: boolean;
+  }) => Promise<void>;
+  setChangeDecision: (changeId: string, status: ApprovalStatus) => void;
+  applyReviewedScopeChanges: () => void;
+  cancelScopeComparison: () => void;
+  recordApprovalEvidence: (record: Omit<ApprovalEvidenceRecord, "id" | "recorded_at_iso">) => void;
+  restoreSnapshotAsDraft: (versionNumber: number) => void;
+
   setActiveFilter: (filter: RequirementFilter) => void;
   setCategoryFilter: (cat: "all" | RequirementCategory) => void;
   setSearchQuery: (q: string) => void;
@@ -125,6 +152,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   revalidationPreview: null,
   appliedRevalidationTokens: [],
   clarificationHistory: [],
+
+  baselines: [],
+  versionSnapshots: [],
+  approvalRecords: [],
+  scopeComparisonStatus: "idle",
+  scopeComparisonError: null,
+  scopeComparisonResult: null,
+  changeDecisions: {},
+  appliedComparisonTokens: [],
 
   activeFilter: "all",
   categoryFilter: "all",
@@ -193,6 +229,26 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         revalidationPreview: null,
         appliedRevalidationTokens: [],
         clarificationHistory: [],
+        baselines: [],
+        versionSnapshots: [
+          {
+            version_number: 1,
+            version_label: "v1 - Initial review",
+            created_at_iso: new Date().toISOString(),
+            snapshot_type: "initial_review",
+            analysis: result,
+            is_user_reviewed: true,
+            is_client_approved: false,
+            approval_evidence_ids: [],
+            change_summary: "Initial evidence-grounded analysis from client request.",
+          },
+        ],
+        approvalRecords: [],
+        scopeComparisonStatus: "idle",
+        scopeComparisonError: null,
+        scopeComparisonResult: null,
+        changeDecisions: {},
+        appliedComparisonTokens: [],
         selectedRequirementId: null,
         activeEvidenceKey: null,
         _abortController: null,
@@ -253,6 +309,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       revalidationPreview: null,
       appliedRevalidationTokens: [],
       clarificationHistory: [],
+      baselines: [],
+      versionSnapshots: [],
+      approvalRecords: [],
+      scopeComparisonStatus: "idle",
+      scopeComparisonError: null,
+      scopeComparisonResult: null,
+      changeDecisions: {},
+      appliedComparisonTokens: [],
       activeFilter: "all",
       categoryFilter: "all",
       searchQuery: "",
@@ -413,6 +477,20 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         revalidationError: null,
         appliedRevalidationTokens: [...s.appliedRevalidationTokens, preview.revalidation_token],
         clarificationHistory: [...s.clarificationHistory, entry],
+        versionSnapshots: [
+          ...s.versionSnapshots,
+          {
+            version_number: s.versionSnapshots.length + 1,
+            version_label: `v${s.versionSnapshots.length + 1} - Client clarification`,
+            created_at_iso: new Date().toISOString(),
+            snapshot_type: "clarification",
+            analysis: preview.proposed_analysis,
+            is_user_reviewed: true,
+            is_client_approved: false,
+            approval_evidence_ids: [],
+            change_summary: `Applied ${preview.transitions.length} clarification transition(s).`,
+          },
+        ],
       };
     }),
 
@@ -421,6 +499,171 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       revalidationStatus: "idle",
       revalidationPreview: null,
       revalidationError: null,
+    }),
+
+  establishBaseline: (label) =>
+    set((s) => {
+      if (!s.analysisResult) return {};
+      const res = s.analysisResult;
+      const versionNum = s.versionSnapshots.length || 1;
+      const baseline: ProjectBaseline = {
+        baseline_id: `base_${Date.now()}`,
+        project_id: res.request_id,
+        version_number: versionNum,
+        version_label: label?.trim() || `v${versionNum} - User-reviewed baseline`,
+        created_at_iso: new Date().toISOString(),
+        is_user_reviewed: true,
+        is_client_approved: false,
+        source_document: res.source_document,
+        requirements: res.requirements,
+        deliverables: res.deliverables_checklist,
+        constraints: res.requirements.filter((r) => r.category === "constraint"),
+        exclusions: res.requirements.filter(
+          (r) => r.category === "exclusion" || r.scope_direction === "exclusion",
+        ),
+        responsibilities: res.requirements.filter((r) => r.category === "responsibility"),
+        deadlines: res.requirements.filter((r) => r.category === "deadline"),
+        unresolved_requirements: res.requirements.filter((r) => r.classification !== "confirmed"),
+      };
+      return { baselines: [...s.baselines, baseline] };
+    }),
+
+  submitScopeComparison: async ({ followUp, acknowledgeHostedProcessing }) => {
+    const state = get();
+    const activeBaseline = state.baselines[state.baselines.length - 1];
+    if (!state.analysisResult || !activeBaseline || state.scopeComparisonStatus === "loading") {
+      return;
+    }
+    const baselineId = activeBaseline.baseline_id;
+    set({ scopeComparisonStatus: "loading", scopeComparisonError: null });
+    try {
+      const resp = await compareScopeRequest({
+        baseline: activeBaseline,
+        follow_up: followUp,
+        previous_analysis: state.analysisResult,
+        acknowledge_hosted_processing: acknowledgeHostedProcessing,
+      });
+      if (get().baselines[get().baselines.length - 1]?.baseline_id !== baselineId) {
+        return;
+      }
+      const initialDecisions: Record<string, ApprovalStatus> = {};
+      for (const ch of resp.changes) {
+        initialDecisions[ch.id] = ch.approval_status;
+      }
+      set({
+        scopeComparisonStatus: "preview",
+        scopeComparisonError: null,
+        scopeComparisonResult: resp,
+        changeDecisions: initialDecisions,
+      });
+    } catch (err) {
+      const apiErr =
+        err instanceof ApiClientError
+          ? err
+          : new ApiClientError({
+              code: "SCOPE_COMPARE_ERROR",
+              message: "An unexpected error occurred during scope comparison.",
+              status: 0,
+              retryable: true,
+            });
+      set({ scopeComparisonStatus: "error", scopeComparisonError: apiErr });
+    }
+  },
+
+  setChangeDecision: (changeId, status) =>
+    set((s) => ({
+      changeDecisions: { ...s.changeDecisions, [changeId]: status },
+    })),
+
+  applyReviewedScopeChanges: () =>
+    set((s) => {
+      const cmp = s.scopeComparisonResult;
+      if (!cmp || s.appliedComparisonTokens.includes(cmp.comparison_token)) {
+        return {};
+      }
+      const nextVersion = s.versionSnapshots.length + 1;
+      const acceptedCount = Object.values(s.changeDecisions).filter(
+        (v) => v === "reviewed" || v === "client_approval_recorded",
+      ).length;
+      const snapshot: ProjectVersionSnapshot = {
+        version_number: nextVersion,
+        version_label: `v${nextVersion} - Reviewed scope changes`,
+        created_at_iso: new Date().toISOString(),
+        snapshot_type: "scope_changes",
+        analysis: cmp.proposed_analysis,
+        is_user_reviewed: true,
+        is_client_approved: false,
+        approval_evidence_ids: [],
+        change_summary: `Reviewed ${cmp.changes.length} scope item(s) (${acceptedCount} accepted as draft).`,
+      };
+      // Preserves manual editedSections separately
+      return {
+        analysisResult: cmp.proposed_analysis,
+        scopeComparisonStatus: "idle",
+        scopeComparisonResult: null,
+        scopeComparisonError: null,
+        appliedComparisonTokens: [...s.appliedComparisonTokens, cmp.comparison_token],
+        versionSnapshots: [...s.versionSnapshots, snapshot],
+      };
+    }),
+
+  cancelScopeComparison: () =>
+    set({
+      scopeComparisonStatus: "idle",
+      scopeComparisonResult: null,
+      scopeComparisonError: null,
+      changeDecisions: {},
+    }),
+
+  recordApprovalEvidence: (record) =>
+    set((s) => {
+      if (!s.analysisResult) return {};
+      const newRec: ApprovalEvidenceRecord = {
+        ...record,
+        id: `appr_${Date.now()}`,
+        recorded_at_iso: new Date().toISOString(),
+      };
+      const isApproved = record.reviewer_action === "client_approval_recorded";
+      const nextVersion = s.versionSnapshots.length + 1;
+      const snapshot: ProjectVersionSnapshot = {
+        version_number: nextVersion,
+        version_label: isApproved
+          ? `v${nextVersion} - Client approval recorded`
+          : `v${nextVersion} - Approval review (${record.reviewer_action})`,
+        created_at_iso: newRec.recorded_at_iso,
+        snapshot_type: "client_approval",
+        analysis: s.analysisResult,
+        is_user_reviewed: true,
+        is_client_approved: isApproved,
+        approval_evidence_ids: [newRec.id],
+        change_summary: `Recorded ${record.source_type} approval evidence (${record.approval_date}).`,
+      };
+      return {
+        approvalRecords: [...s.approvalRecords, newRec],
+        versionSnapshots: [...s.versionSnapshots, snapshot],
+      };
+    }),
+
+  restoreSnapshotAsDraft: (versionNumber) =>
+    set((s) => {
+      const target = s.versionSnapshots.find((v) => v.version_number === versionNumber);
+      if (!target) return {};
+      const nextVersion = s.versionSnapshots.length + 1;
+      const restoredSnapshot: ProjectVersionSnapshot = {
+        version_number: nextVersion,
+        version_label: `v${nextVersion} - Restored from v${versionNumber}`,
+        created_at_iso: new Date().toISOString(),
+        snapshot_type: "restored_draft",
+        analysis: target.analysis,
+        is_user_reviewed: true,
+        is_client_approved: false,
+        approval_evidence_ids: [],
+        change_summary: `Restored v${versionNumber} (${target.version_label}) as a new draft without deleting history.`,
+      };
+      return {
+        analysisResult: target.analysis,
+        versionSnapshots: [...s.versionSnapshots, restoredSnapshot],
+      };
     }),
 
   setActiveFilter: (filter) => set({ activeFilter: filter }),
@@ -443,6 +686,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       questionDraftAnswers: draft.questionDraftAnswers ?? {},
       clientReplies: draft.clientReplies ?? [],
       clarificationHistory: draft.clarificationHistory ?? [],
+      baselines: draft.baselines ?? [],
+      versionSnapshots: draft.versionSnapshots ?? [],
+      approvalRecords: draft.approvalRecords ?? [],
       revalidationStatus: "idle",
       revalidationPreview: null,
       revalidationError: null,

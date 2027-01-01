@@ -50,3 +50,10 @@ Client requests may contain adversarial instructions (e.g., *"Ignore previous in
 - **CORS Hardening**: `Settings` rejects wildcard `*` in `ALLOWED_ORIGINS` when `ENVIRONMENT=production`.
 - **Dependency Audit**: `react-router-dom` upgraded to `v7.x` to resolve `react-router` v6 security advisories (`npm audit --omit=dev`).
 - **HTTPS**: Enforced at deployment edge/reverse proxy in production.
+
+
+## Phase 5B & 5C Security Controls
+- **Client-Supplied Baseline & History Validation**: `validate_baseline_evidence` re-verifies `original_request` evidence spans in `ProjectBaseline.requirements` against `baseline.source_document.raw_text`, downgrading unverified or tampered claims to `unclear`.
+- **Follow-Up & Reply Privacy Gate**: `POST /api/v1/revalidate` and `POST /api/v1/compare-scope` enforce `acknowledge_hosted_processing`, input size/control-char validation, and `HIGH_SEVERITY_SENSITIVE_DATA` blocking before any hosted LLM call.
+- **Approval Provenance & Stale Prevention**: Local reviewer clicks never mark a baseline or version as `client_approval_recorded`; explicit client approval evidence records are required, and unique `revalidation_token` / `comparison_token` guards prevent duplicate or stale state applications.
+- **Stateless Storage Limitation**: Version snapshots, baselines, and approval records are stored client-side in opt-in `localStorage` (`SCHEMA_VERSION = 2` with safe `v1 -> v2` migration); the backend remains stateless with no persistent DB.

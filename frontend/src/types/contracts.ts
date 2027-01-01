@@ -343,3 +343,117 @@ export interface ClarificationHistoryEntry {
   transitions: RequirementTransition[];
   questions_snapshot: ClarificationQuestion[];
 }
+
+export type ApprovalStatus =
+  | "proposed"
+  | "reviewed"
+  | "client_approval_recorded"
+  | "rejected"
+  | "needs_clarification";
+
+export type ScopeChangeType =
+  | "added"
+  | "modified"
+  | "explicit_removal_requested"
+  | "unchanged"
+  | "duplicate"
+  | "conflicting"
+  | "unclear";
+
+export type ImpactCategory =
+  | "development_effort"
+  | "deliverables"
+  | "project_timeline"
+  | "budget"
+  | "technical_complexity"
+  | "client_responsibilities"
+  | "acceptance_criteria"
+  | "dependencies";
+
+export interface ImpactAssessmentItem {
+  category: ImpactCategory;
+  assessment: string;
+  reason: string;
+}
+
+export interface ProjectBaseline {
+  baseline_id: string;
+  project_id: string;
+  version_number: number;
+  version_label: string;
+  created_at_iso: string;
+  is_user_reviewed: boolean;
+  is_client_approved: boolean;
+  source_document: SourceDocument;
+  requirements: Requirement[];
+  deliverables: Deliverable[];
+  constraints: Requirement[];
+  exclusions: Requirement[];
+  responsibilities: Requirement[];
+  deadlines: Requirement[];
+  unresolved_requirements: Requirement[];
+}
+
+export interface FollowUpMessage {
+  id: string;
+  message_text: string;
+  source_type: ReplySourceType;
+  message_date: string;
+  related_version: number;
+  source_document_id?: string | null;
+}
+
+export interface ScopeComparisonRequest {
+  baseline: ProjectBaseline;
+  follow_up: FollowUpMessage;
+  previous_analysis: AnalysisResult;
+  acknowledge_hosted_processing: boolean;
+}
+
+export interface ScopeChangeItem {
+  id: string;
+  requirement_id: string;
+  previous_statement?: string | null;
+  proposed_statement: string;
+  change_type: ScopeChangeType;
+  baseline_evidence: EvidenceSpan[];
+  follow_up_evidence: EvidenceSpan[];
+  explanation: string;
+  impact_assessments: ImpactAssessmentItem[];
+  approval_status: ApprovalStatus;
+  proposed_requirement?: Requirement | null;
+}
+
+export interface ScopeComparisonResponse {
+  request_id: string;
+  comparison_token: string;
+  baseline_id: string;
+  follow_up_document: SourceDocument;
+  changes: ScopeChangeItem[];
+  impact_summary: ImpactAssessmentItem[];
+  proposed_analysis: AnalysisResult;
+  privacy_warnings: PrivacyWarning[];
+  processing_notice: string;
+}
+
+export interface ApprovalEvidenceRecord {
+  id: string;
+  source_type: ReplySourceType;
+  approval_date: string;
+  approval_text: string;
+  related_change_ids: string[];
+  reviewer_action: "client_approval_recorded" | "needs_clarification" | "rejected";
+  recorded_at_iso: string;
+}
+
+export interface ProjectVersionSnapshot {
+  version_number: number;
+  version_label: string;
+  created_at_iso: string;
+  snapshot_type: "initial_review" | "clarification" | "scope_changes" | "client_approval" | "restored_draft";
+  analysis: AnalysisResult;
+  is_user_reviewed: boolean;
+  is_client_approved: boolean;
+  approval_evidence_ids: string[];
+  change_summary: string;
+}

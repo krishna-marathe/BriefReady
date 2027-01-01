@@ -1,12 +1,15 @@
 import type {
   AnalysisResult,
+  ApprovalEvidenceRecord,
   ClarificationHistoryEntry,
   ClarificationQuestion,
   ClientReplyRecord,
+  ProjectBaseline,
+  ProjectVersionSnapshot,
 } from "@/types/contracts";
 
 export const DRAFTS_STORAGE_KEY = "briefready.local_drafts.v1";
-const SCHEMA_VERSION = 1;
+export const CURRENT_DRAFT_SCHEMA_VERSION = 2;
 
 export interface EditedBriefSection {
   title: string;
@@ -37,20 +40,46 @@ export interface LocalDraft {
   questionDraftAnswers?: Record<string, string>;
   clientReplies?: ClientReplyRecord[];
   clarificationHistory?: ClarificationHistoryEntry[];
+  baselines?: ProjectBaseline[];
+  versionSnapshots?: ProjectVersionSnapshot[];
+  approvalRecords?: ApprovalEvidenceRecord[];
 }
 
-function isValidDraft(item: unknown): item is LocalDraft {
+export function migrateDraft(item: unknown): LocalDraft | null {
   if (typeof item !== "object" || item === null) {
-    return false;
+    return null;
   }
   const d = item as Partial<LocalDraft>;
-  return (
-    d.version === SCHEMA_VERSION &&
-    typeof d.id === "string" &&
-    typeof d.name === "string" &&
-    typeof d.savedAtIso === "string" &&
-    typeof d.rawText === "string"
-  );
+  if (
+    (d.version !== 1 && d.version !== CURRENT_DRAFT_SCHEMA_VERSION) ||
+    typeof d.id !== "string" ||
+    typeof d.name !== "string" ||
+    typeof d.savedAtIso !== "string" ||
+    typeof d.rawText !== "string"
+  ) {
+    return null;
+  }
+  return {
+    id: d.id,
+    version: CURRENT_DRAFT_SCHEMA_VERSION,
+    name: d.name,
+    savedAtIso: d.savedAtIso,
+    rawText: d.rawText,
+    selectedProfileId: d.selectedProfileId ?? null,
+    analysisResult: d.analysisResult ?? null,
+    editedSections: d.editedSections ?? {},
+    checklistState: d.checklistState ?? {},
+    userChecklistItems: d.userChecklistItems ?? [],
+    editedQuestions: d.editedQuestions ?? {},
+    customQuestions: d.customQuestions ?? [],
+    dismissedQuestionIds: d.dismissedQuestionIds ?? [],
+    questionDraftAnswers: d.questionDraftAnswers ?? {},
+    clientReplies: d.clientReplies ?? [],
+    clarificationHistory: d.clarificationHistory ?? [],
+    baselines: d.baselines ?? [],
+    versionSnapshots: d.versionSnapshots ?? [],
+    approvalRecords: d.approvalRecords ?? [],
+  };
 }
 
 export function loadLocalDrafts(): { drafts: LocalDraft[]; warning?: string } {
@@ -63,7 +92,7 @@ export function loadLocalDrafts(): { drafts: LocalDraft[]; warning?: string } {
     if (!Array.isArray(parsed)) {
       return { drafts: [], warning: "Saved drafts storage was corrupted and ignored." };
     }
-    const valid = parsed.filter(isValidDraft);
+    const valid = parsed.map(migrateDraft).filter((d): d is LocalDraft => d !== null);
     return { drafts: valid };
   } catch {
     return { drafts: [], warning: "Browser localStorage is unavailable or unreadable." };

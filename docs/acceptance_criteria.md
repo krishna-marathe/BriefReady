@@ -43,3 +43,9 @@ This document defines the verifiable pass/fail criteria required to complete eac
 - **AC-17 (Readiness Assessment)**: Readiness indicator accurately reflects `p1_blocker_count`, `unclear_count`, and `confirmed_count`.
 - **AC-18 (Evaluation & Pilot)**: Live hosted LLM evaluation runs on the 30-request test corpus and pilot feedback from ≥ 5 users is documented without inventing metrics.
 - **AC-19 (Accessibility)**: Full keyboard navigation, visible focus rings, ARIA labels on interactive controls, and non-color-only status badges verified.
+
+
+## Phase 5C Acceptance Criteria
+- **AC-20 (Baseline & Approval Separation)**: User-reviewed baselines are explicitly distinguished from `client_approval_recorded` until separate client approval evidence is recorded.
+- **AC-21 (Semantic Scope Comparison)**: `POST /api/v1/compare-scope` classifies `added`, `modified`, `explicit_removal_requested`, `unchanged`, `duplicate`, `conflicting`, and `unclear` changes without dropping omitted baseline items or inventing prices/hours/dates.
+- **AC-22 (Immutable Version History & Migration)**: Version snapshots (`v1`, `v2`, `v3`, ...) remain immutable, support side-by-side comparison and draft restoration without deleting history, and safely migrate `v1` local drafts to `v2`.

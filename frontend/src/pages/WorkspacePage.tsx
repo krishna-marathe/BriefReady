@@ -13,10 +13,13 @@ import { ClarificationHistoryPanel } from "@/features/questions/ClarificationHis
 import { ClarificationReplyPanel } from "@/features/questions/ClarificationReplyPanel";
 import { QuestionsPanel } from "@/features/questions/QuestionsPanel";
 import { RequirementsReviewPanel } from "@/features/requirements/RequirementsReviewPanel";
+import { ApprovalEvidencePanel } from "@/features/scope/ApprovalEvidencePanel";
+import { ScopeChangesPanel } from "@/features/scope/ScopeChangesPanel";
+import { VersionHistoryPanel } from "@/features/scope/VersionHistoryPanel";
 import { usePlatformStore } from "@/stores/usePlatformStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 
-type OutputTab = "brief" | "checklist" | "questions" | "clarify";
+type OutputTab = "brief" | "checklist" | "questions" | "clarify" | "scope";
 
 export function WorkspacePage() {
   const { profiles, loadPlatformStatus } = usePlatformStore();
@@ -136,6 +139,10 @@ export function WorkspacePage() {
                         id: "clarify",
                         label: "Replies & History",
                       },
+                      {
+                        id: "scope",
+                        label: "Scope & Versions",
+                      },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -163,6 +170,13 @@ export function WorkspacePage() {
                     <div className="space-y-6">
                       <ClarificationReplyPanel analysis={analysisResult} />
                       <ClarificationHistoryPanel />
+                    </div>
+                  )}
+                  {activeTab === "scope" && (
+                    <div className="space-y-6">
+                      <ScopeChangesPanel />
+                      <ApprovalEvidencePanel />
+                      <VersionHistoryPanel />
                     </div>
                   )}
                 </div>

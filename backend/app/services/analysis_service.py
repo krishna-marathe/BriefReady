@@ -24,6 +24,7 @@ from app.engines.questions.generator import generate_questions
 from app.engines.readiness.scorer import evaluate_project_readiness
 from app.engines.revalidation.engine import merge_revalidated_requirements
 from app.engines.risk.detector import detect_project_risks
+from app.engines.scope_change.engine import compare_follow_up_to_baseline
 from app.providers.base import LLMProvider, LLMProviderError
 from app.providers.exceptions import (
     ProviderInvalidResponseError,
@@ -41,6 +42,7 @@ from app.schemas.analysis import (
 )
 from app.schemas.common import Classification, RequirementCategory, ScopeDirection
 from app.schemas.requirement import Conflict, Requirement
+from app.schemas.scope_change import ScopeComparisonRequest, ScopeComparisonResponse
 from app.schemas.source import PrivacyWarning
 from app.services.profile_service import ProfileService
 
@@ -655,5 +657,214 @@ class AnalysisService:
             transitions=transitions,
             proposed_analysis=proposed_analysis,
             privacy_warnings=all_privacy_warnings,
+            processing_notice=proposed_analysis.processing_notice,
+        )
+
+    async def compare_scope(
+        self,
+        request: ScopeComparisonRequest,
+        *,
+        request_id: str | None = None,
+    ) -> ScopeComparisonResponse:
+        """Compare a follow-up request against a project baseline (Phase 5C)."""
+        req_id = request_id or f"cmp_{uuid.uuid4().hex[:12]}"
+
+        if not request.acknowledge_hosted_processing:
+            raise BriefReadyError(
+                status_code=422,
+                code="HOSTED_PROCESSING_ACK_REQUIRED",
+                message=(
+                    "Explicit acknowledgment is required before sending follow-up text to "
+                    "the configured hosted AI provider (set acknowledge_hosted_processing=true)."
+                ),
+                retryable=False,
+            )
+
+        if self._provider is None:
+            raise BriefReadyError(
+                status_code=503,
+                code="PROVIDER_NOT_CONFIGURED",
+                message=(
+                    "No hosted LLM provider is configured. Configure LLM_PROVIDER, "
+                    "LLM_MODEL, and LLM_API_KEY on the backend before comparing scope."
+                ),
+                retryable=False,
+            )
+
+        validation = validate_input(
+            request.follow_up.message_text,
+            max_chars=self._settings.max_project_request_chars,
+        )
+        if not validation.is_acceptable:
+            raise BriefReadyError(
+                status_code=400,
+                code="INVALID_INPUT",
+                message=" ".join(validation.errors),
+                retryable=False,
+            )
+
+        preprocessed = preprocess_request(request.follow_up.message_text)
+        fu_doc = preprocessed.document
+        high_secrets = [
+            w for w in preprocessed.detailed_privacy_warnings if w.severity == PrivacySeverity.HIGH
+        ]
+        if high_secrets:
+            raise BriefReadyError(
+                status_code=422,
+                code="HIGH_SEVERITY_SENSITIVE_DATA",
+                message=(
+                    "Follow-up message contains high-severity credentials or secrets. "
+                    "Remove sensitive tokens before sending to the hosted AI provider."
+                ),
+                retryable=False,
+            )
+
+        try:
+            active_profile = self._profile_service.get_profile(
+                request.previous_analysis.project_context.profile_id
+            )
+        except BriefReadyError:
+            active_profile = self._profile_service.get_fallback_profile()
+
+        nlp_signals = scan_nlp_signals(fu_doc.raw_text)
+        ambiguities = detect_ambiguities(fu_doc.raw_text)
+        det_candidates = extract_deterministic_candidates(fu_doc, nlp_signals, ambiguities)
+
+        provider_calls = 0
+        try:
+            async with asyncio.timeout(self._settings.request_timeout_seconds):
+                async with self._semaphore:
+                    ai_candidates = await extract_ai_candidates(
+                        raw_text=fu_doc.raw_text,
+                        profile_name=active_profile.name,
+                        provider=self._provider,
+                        model_id=self._settings.llm_model,
+                        timeout_seconds=self._settings.llm_timeout_seconds,
+                        max_output_tokens=self._settings.llm_max_output_tokens,
+                        max_retries=self._settings.llm_max_retries,
+                    )
+                    provider_calls += 1
+
+                    reconciled = reconcile_candidates(det_candidates, ai_candidates)
+
+                    gate = EvidenceGate()
+                    gate_outcome = await gate.evaluate_with_hosted_semantics(
+                        reconciled.candidates,
+                        fu_doc,
+                        ambiguities,
+                        provider=self._provider,
+                        semantic_enabled=self._settings.semantic_verification_enabled,
+                        model_id=self._settings.llm_model,
+                        timeout_seconds=self._settings.llm_timeout_seconds,
+                        max_retries=self._settings.llm_max_retries,
+                    )
+                    if self._settings.semantic_verification_enabled and any(
+                        r.rule_ids == ["semantic.hosted_batch"] for r in gate_outcome.evaluations
+                    ):
+                        provider_calls += 1
+        except TimeoutError as exc:
+            raise BriefReadyError(
+                status_code=504,
+                code="ANALYSIS_TIMEOUT",
+                message="The scope comparison exceeded the configured processing deadline.",
+                retryable=True,
+            ) from exc
+        except LLMProviderError as exc:
+            raise _map_provider_error(exc) from exc
+
+        changes, merged_reqs, new_conflicts, impact_summary = compare_follow_up_to_baseline(
+            baseline=request.baseline,
+            follow_up_reqs=list(gate_outcome.accepted_requirements),
+        )
+        all_conflicts = [*request.previous_analysis.conflicts, *new_conflicts]
+
+        combined_text = "\n".join(
+            [request.baseline.source_document.raw_text, fu_doc.raw_text]
+        )
+        missing_decisions = detect_missing_decisions(
+            profile=active_profile,
+            requirements=merged_reqs,
+            raw_text=combined_text,
+        )
+        question_res = generate_questions(
+            requirements=merged_reqs,
+            missing_decisions=missing_decisions,
+            profile_id=active_profile.profile_id,
+        )
+        brief = build_project_brief(
+            requirements=merged_reqs,
+            missing_decisions=missing_decisions,
+            profile_name=active_profile.name,
+        )
+        checklist = build_deliverables_checklist(merged_reqs)
+        readiness = evaluate_project_readiness(
+            profile=active_profile,
+            requirements=merged_reqs,
+            missing_decisions=missing_decisions,
+            questions=question_res.primary_questions,
+            conflicts=all_conflicts,
+            raw_text=combined_text,
+        )
+        risks = detect_project_risks(
+            requirements=merged_reqs,
+            ambiguities=request.previous_analysis.ambiguities,
+            conflicts=all_conflicts,
+            missing_decisions=missing_decisions,
+        )
+
+        downgraded_count = sum(
+            1 for ev in gate_outcome.evaluations if "DOWNGRADED_VAGUE_MODIFIER" in ev.reason_codes
+        )
+        proposed_analysis = AnalysisResult(
+            request_id=req_id,
+            source_document=request.previous_analysis.source_document,
+            project_context=request.previous_analysis.project_context,
+            requirements=merged_reqs,
+            ambiguities=request.previous_analysis.ambiguities,
+            conflicts=all_conflicts,
+            missing_decisions=missing_decisions,
+            questions=question_res.primary_questions,
+            secondary_questions=question_res.secondary_questions,
+            deliverables_checklist=checklist,
+            brief=brief,
+            readiness=readiness,
+            risks=risks,
+            validation_audit=ValidationAudit(
+                candidates_extracted=(
+                    request.previous_analysis.validation_audit.candidates_extracted
+                    + len(reconciled.candidates)
+                ),
+                candidates_rejected=(
+                    request.previous_analysis.validation_audit.candidates_rejected
+                    + len(gate_outcome.rejected_items)
+                ),
+                candidates_downgraded=(
+                    request.previous_analysis.validation_audit.candidates_downgraded
+                    + downgraded_count
+                ),
+                duplicates_reconciled=(
+                    request.previous_analysis.validation_audit.duplicates_reconciled
+                    + reconciled.duplicates_removed
+                ),
+                provider_calls=(
+                    request.previous_analysis.validation_audit.provider_calls + provider_calls
+                ),
+                warnings=list(request.previous_analysis.validation_audit.warnings),
+            ),
+            processing_notice=(
+                f"Compared against baseline {request.baseline.baseline_id} using deterministic "
+                f"evidence gate and hosted AI ({self._provider.provider_name})."
+            ),
+        )
+
+        return ScopeComparisonResponse(
+            request_id=req_id,
+            comparison_token=f"cmp_tok_{uuid.uuid4().hex[:16]}",
+            baseline_id=request.baseline.baseline_id,
+            follow_up_document=fu_doc,
+            changes=changes,
+            impact_summary=impact_summary,
+            proposed_analysis=proposed_analysis,
+            privacy_warnings=fu_doc.privacy_warnings,
             processing_notice=proposed_analysis.processing_notice,
         )
