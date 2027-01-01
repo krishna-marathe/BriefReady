@@ -62,6 +62,7 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
     removeCustomCheck,
     resetCheckConfigToDefaults,
     submitAnalysis,
+    enterSandboxDemo,
     resetWorkspace,
   } = useWorkspaceStore();
 
@@ -219,6 +220,15 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={enterSandboxDemo}
+              data-testid="intake-sandbox-demo-btn"
+            >
+              Try Sandbox Demo (Zero AI)
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => void handlePaste()}>
               <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
               Paste
@@ -238,6 +248,22 @@ export function IntakePanel({ profiles }: IntakePanelProps) {
       </CardHeader>
 
       <CardContent className="space-y-4">
+        <div
+          aria-label="First-time user quick workflow guide"
+          className="rounded-md border border-brand-100 bg-brand-50/50 px-3 py-2 text-xs text-slate-700"
+        >
+          <strong>Quick workflow:</strong> 1) Paste or import a client request (or open the{" "}
+          <button
+            type="button"
+            onClick={enterSandboxDemo}
+            className="font-semibold text-brand-700 underline underline-offset-2"
+          >
+            Interactive Sandbox Demo
+          </button>
+          ) &rarr; 2) Review exact evidence, readiness &amp; blockers &rarr; 3) Record client
+          clarifications and export your brief.
+        </div>
+
         {/* Example request chips */}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-medium text-slate-600">Sample requests:</span>

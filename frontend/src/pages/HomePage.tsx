@@ -65,8 +65,13 @@ export function HomePage() {
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </Link>
+              <Link to="/workspace?demo=1">
+                <Button variant="outline" size="lg" data-testid="hero-sandbox-demo-btn">
+                  Try Interactive Sandbox Demo (Zero AI Calls)
+                </Button>
+              </Link>
               <Link to="/help">
-                <Button variant="outline" size="lg">
+                <Button variant="ghost" size="lg">
                   How classification works
                 </Button>
               </Link>

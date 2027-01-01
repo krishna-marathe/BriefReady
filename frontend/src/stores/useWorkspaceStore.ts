@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { createSandboxDemoState } from "@/features/demo/sandboxDemo";
 import {
   CURRENT_DRAFT_SCHEMA_VERSION,
   type EditedBriefSection,
@@ -95,6 +96,7 @@ interface WorkspaceState {
   profileSwitchStatus: "idle" | "loading" | "preview" | "error";
   profileSwitchError: ApiClientError | null;
   profileSwitchPreview: ProfileSwitchPreviewResponse | null;
+  isSandboxDemo: boolean;
 
   _abortController: AbortController | null;
   _requestSeq: number;
@@ -178,6 +180,10 @@ interface WorkspaceState {
   cancelProfileSwitchPreview: () => void;
   reanalyzeWithNewProfile: (targetProfileId: string) => Promise<void>;
 
+  enterSandboxDemo: () => void;
+  resetSandboxDemo: () => void;
+  exitSandboxDemo: () => void;
+
   loadDraft: (draft: LocalDraft) => void;
 }
 
@@ -241,6 +247,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   profileSwitchStatus: "idle",
   profileSwitchError: null,
   profileSwitchPreview: null,
+  isSandboxDemo: false,
 
   _abortController: null,
   _requestSeq: 0,
@@ -373,6 +380,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       selectedProfileId: null,
       acknowledgeHostedProcessing: false,
       confirmRelevance: false,
+      isSandboxDemo: false,
       status: "idle",
       error: null,
       analysisResult: null,
@@ -1132,8 +1140,59 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }
   },
 
+  enterSandboxDemo: () => {
+    const state = get();
+    state._abortController?.abort();
+    const demo = createSandboxDemoState();
+    set({
+      isSandboxDemo: true,
+      activeProjectId: null,
+      activeProjectName: demo.projectName,
+      activeClientLabel: demo.clientLabel,
+      rawText: demo.rawText,
+      selectedProfileId: demo.analysisResult.project_context.profile_id,
+      status: "success",
+      error: null,
+      analysisResult: demo.analysisResult,
+      editedSections: {},
+      checklistState: {},
+      userChecklistItems: [],
+      editedQuestions: {},
+      selectedQuestionIds: [],
+      customQuestions: [],
+      dismissedQuestionIds: [],
+      questionDraftAnswers: {},
+      clientReplies: demo.clientReplies,
+      clarificationHistory: demo.clarificationHistory,
+      baselines: demo.baselines,
+      versionSnapshots: demo.versionSnapshots,
+      approvalRecords: demo.approvalRecords,
+      acceptanceCriteria: demo.acceptanceCriteria,
+      dismissedCriteriaIds: [],
+      revalidationStatus: "idle",
+      revalidationPreview: null,
+      revalidationError: null,
+      scopeComparisonStatus: "idle",
+      scopeComparisonResult: null,
+      scopeComparisonError: null,
+      profileSwitchStatus: "idle",
+      profileSwitchPreview: null,
+      profileSwitchError: null,
+      _requestSeq: state._requestSeq + 1,
+    });
+  },
+
+  resetSandboxDemo: () => {
+    get().enterSandboxDemo();
+  },
+
+  exitSandboxDemo: () => {
+    get().resetWorkspace();
+  },
+
   loadDraft: (draft) =>
     set((s) => ({
+      isSandboxDemo: false,
       rawText: draft.rawText,
       selectedProfileId: draft.selectedProfileId,
       analysisResult: draft.analysisResult,

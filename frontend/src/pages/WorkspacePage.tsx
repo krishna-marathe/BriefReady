@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { ArrowRightLeft, Check, FolderKanban, PlusCircle, RotateCcw, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { AcceptanceCriteriaPanel } from "@/features/acceptance/AcceptanceCriteriaPanel";
 import { AnalysisLoadingAndError } from "@/features/analysis/AnalysisLoadingAndError";
+import { DefinitionOfReadyCard } from "@/features/analysis/DefinitionOfReadyCard";
 import { ProfileSwitchPanel } from "@/features/analysis/ProfileSwitchPanel";
 import { ReadinessCard } from "@/features/analysis/ReadinessCard";
 import { RecommendedActionsPanel } from "@/features/analysis/RecommendedActionsPanel";
@@ -20,6 +22,7 @@ import { ClarificationReplyPanel } from "@/features/questions/ClarificationReply
 import { QuestionsPanel } from "@/features/questions/QuestionsPanel";
 import { RequirementsReviewPanel } from "@/features/requirements/RequirementsReviewPanel";
 import { ApprovalEvidencePanel } from "@/features/scope/ApprovalEvidencePanel";
+import { RequirementEvolutionTimeline } from "@/features/scope/RequirementEvolutionTimeline";
 import { ScopeChangesPanel } from "@/features/scope/ScopeChangesPanel";
 import { VersionHistoryPanel } from "@/features/scope/VersionHistoryPanel";
 import { TraceabilityMatrixPanel } from "@/features/traceability/TraceabilityMatrixPanel";
@@ -38,23 +41,38 @@ type OutputTab =
 
 export function WorkspacePage() {
   const { profiles, loadPlatformStatus } = usePlatformStore();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     analysisResult,
     activeProjectName,
     scopeComparisonResult,
     revalidationStatus,
     revalidationPreview,
+    versionSnapshots,
+    approvalRecords,
+    isSandboxDemo,
     applyRevalidationPreview,
     cancelRevalidationPreview,
     selectRequirementEvidence,
     setActiveFilter,
     setHighlightedRiskId,
     setHighlightedQuestionId,
+    enterSandboxDemo,
+    resetSandboxDemo,
+    exitSandboxDemo,
     resetWorkspace,
   } = useWorkspaceStore();
   const [activeTab, setActiveTab] = useState<OutputTab>("brief");
   const [showDashboard, setShowDashboard] = useState(false);
   const [showProfileSwitch, setShowProfileSwitch] = useState(false);
+
+  useEffect(() => {
+    if (searchParams.get("demo") === "1") {
+      enterSandboxDemo();
+      setShowDashboard(false);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, enterSandboxDemo, setSearchParams]);
 
   const handleNavigateAction = (action: RecommendedAction) => {
     if (action.targetType === "requirement") {
@@ -176,6 +194,46 @@ export function WorkspacePage() {
         />
       ) : (
         <>
+          {isSandboxDemo && (
+            <div
+              role="region"
+              aria-label="Interactive Sandbox Demo Banner"
+              data-testid="sandbox-demo-banner"
+              className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between print:hidden"
+            >
+              <div>
+                <p className="font-semibold">
+                  Interactive Sandbox Demo (Synthetic Sample Project — Zero Hosted AI Calls)
+                </p>
+                <p className="text-amber-900">
+                  Explore evidence, clarifications, readiness, version evolution, and exports safely.
+                  Demo data is isolated from your saved projects.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={resetSandboxDemo}
+                  data-testid="reset-sandbox-demo-btn"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Reset Demo
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={exitSandboxDemo}
+                  data-testid="exit-sandbox-demo-btn"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  Exit Demo
+                </Button>
+              </div>
+            </div>
+          )}
+
           {!analysisResult && <IntakePanel profiles={profiles} />}
 
           <AnalysisLoadingAndError />
@@ -354,6 +412,7 @@ export function WorkspacePage() {
                         <div className="space-y-6">
                           <ScopeChangesPanel />
                           <ApprovalEvidencePanel />
+                          <RequirementEvolutionTimeline />
                           <VersionHistoryPanel />
                         </div>
                       )}
@@ -370,9 +429,14 @@ export function WorkspacePage() {
                 </div>
               </div>
 
-              {/* Phase 5A: Explainable Readiness & Project Risk Analysis */}
+              {/* Phase 5A & 6B: Explainable Readiness, Definition of Ready & Project Risk Analysis */}
               <div className="space-y-6 print:hidden">
                 <ReadinessCard readiness={analysisResult.readiness} />
+                <DefinitionOfReadyCard
+                  analysis={analysisResult}
+                  versionSnapshots={versionSnapshots}
+                  approvalRecords={approvalRecords}
+                />
                 <RisksPanel risks={analysisResult.risks ?? []} />
               </div>
             </div>
