@@ -26,6 +26,7 @@ export function DraftsDrawer() {
     baselines,
     versionSnapshots,
     approvalRecords,
+    isSandboxDemo,
     loadDraft,
   } = useWorkspaceStore();
 
@@ -41,6 +42,10 @@ export function DraftsDrawer() {
   };
 
   const handleSave = () => {
+    if (isSandboxDemo) {
+      setStatusMsg("Sandbox Demo data is isolated and cannot be saved into user drafts.");
+      return;
+    }
     const name =
       draftName.trim() || `Brief Draft (${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`;
     const newDraft: LocalDraft = {
