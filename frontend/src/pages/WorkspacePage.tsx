@@ -9,12 +9,14 @@ import { ChecklistPanel } from "@/features/checklist/ChecklistPanel";
 import { DraftsDrawer } from "@/features/drafts/DraftsDrawer";
 import { OriginalSourcePanel } from "@/features/evidence/OriginalSourcePanel";
 import { IntakePanel } from "@/features/intake/IntakePanel";
+import { ClarificationHistoryPanel } from "@/features/questions/ClarificationHistoryPanel";
+import { ClarificationReplyPanel } from "@/features/questions/ClarificationReplyPanel";
 import { QuestionsPanel } from "@/features/questions/QuestionsPanel";
 import { RequirementsReviewPanel } from "@/features/requirements/RequirementsReviewPanel";
 import { usePlatformStore } from "@/stores/usePlatformStore";
 import { useWorkspaceStore } from "@/stores/useWorkspaceStore";
 
-type OutputTab = "brief" | "checklist" | "questions";
+type OutputTab = "brief" | "checklist" | "questions" | "clarify";
 
 export function WorkspacePage() {
   const { profiles, loadPlatformStatus } = usePlatformStore();
@@ -130,6 +132,10 @@ export function WorkspacePage() {
                         id: "questions",
                         label: `Questions (${analysisResult.questions.length})`,
                       },
+                      {
+                        id: "clarify",
+                        label: "Replies & History",
+                      },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -153,6 +159,12 @@ export function WorkspacePage() {
                   {activeTab === "brief" && <BriefEditorPanel analysis={analysisResult} />}
                   {activeTab === "checklist" && <ChecklistPanel analysis={analysisResult} />}
                   {activeTab === "questions" && <QuestionsPanel analysis={analysisResult} />}
+                  {activeTab === "clarify" && (
+                    <div className="space-y-6">
+                      <ClarificationReplyPanel analysis={analysisResult} />
+                      <ClarificationHistoryPanel />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

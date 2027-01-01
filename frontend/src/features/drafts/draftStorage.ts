@@ -1,4 +1,9 @@
-import type { AnalysisResult } from "@/types/contracts";
+import type {
+  AnalysisResult,
+  ClarificationHistoryEntry,
+  ClarificationQuestion,
+  ClientReplyRecord,
+} from "@/types/contracts";
 
 export const DRAFTS_STORAGE_KEY = "briefready.local_drafts.v1";
 const SCHEMA_VERSION = 1;
@@ -27,6 +32,11 @@ export interface LocalDraft {
   checklistState: Record<string, boolean>;
   userChecklistItems: UserChecklistItem[];
   editedQuestions: Record<string, string>;
+  customQuestions?: ClarificationQuestion[];
+  dismissedQuestionIds?: string[];
+  questionDraftAnswers?: Record<string, string>;
+  clientReplies?: ClientReplyRecord[];
+  clarificationHistory?: ClarificationHistoryEntry[];
 }
 
 function isValidDraft(item: unknown): item is LocalDraft {

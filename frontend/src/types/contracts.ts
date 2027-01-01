@@ -295,3 +295,51 @@ export interface ReviewState {
   has_unsaved_edits: boolean;
   last_updated_iso?: string | null;
 }
+
+export type ReplySourceType = "email" | "chat" | "meeting_notes" | "other";
+
+export interface ClientReplyRecord {
+  id: string;
+  reply_text: string;
+  source_type: ReplySourceType;
+  reply_date: string;
+  related_question_ids: string[];
+  source_document_id?: string | null;
+}
+
+export interface RevalidationRequest {
+  previous_analysis: AnalysisResult;
+  client_replies: ClientReplyRecord[];
+  acknowledge_hosted_processing: boolean;
+}
+
+export interface RequirementTransition {
+  id: string;
+  change_type: "resolved" | "new_requirement" | "contradiction" | "downgraded" | "unchanged";
+  requirement_id: string;
+  previous_statement?: string | null;
+  proposed_statement: string;
+  previous_classification?: Classification | null;
+  proposed_classification: Classification;
+  supporting_evidence: EvidenceSpan[];
+  reply_id?: string | null;
+  explanation: string;
+}
+
+export interface RevalidationPreviewResponse {
+  request_id: string;
+  revalidation_token: string;
+  transitions: RequirementTransition[];
+  proposed_analysis: AnalysisResult;
+  privacy_warnings: PrivacyWarning[];
+  processing_notice: string;
+}
+
+export interface ClarificationHistoryEntry {
+  id: string;
+  timestamp_iso: string;
+  revalidation_token: string;
+  replies: ClientReplyRecord[];
+  transitions: RequirementTransition[];
+  questions_snapshot: ClarificationQuestion[];
+}

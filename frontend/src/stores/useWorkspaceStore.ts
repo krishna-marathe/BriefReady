@@ -6,10 +6,16 @@ import type {
 } from "@/features/drafts/draftStorage";
 import { analyzeProjectRequest } from "@/services/api/analyze";
 import { ApiClientError } from "@/services/api/client";
+import { revalidateProjectRequest } from "@/services/api/revalidate";
 import type {
   AnalysisResult,
+  ClarificationHistoryEntry,
+  ClarificationQuestion,
+  ClientReplyRecord,
   EvidenceSpan,
+  PriorityLevel,
   RequirementCategory,
+  RevalidationPreviewResponse,
 } from "@/types/contracts";
 
 export type RequirementFilter =
@@ -35,6 +41,16 @@ interface WorkspaceState {
   userChecklistItems: UserChecklistItem[];
   editedQuestions: Record<string, string>;
   selectedQuestionIds: string[];
+  customQuestions: ClarificationQuestion[];
+  dismissedQuestionIds: string[];
+  questionDraftAnswers: Record<string, string>;
+
+  clientReplies: ClientReplyRecord[];
+  revalidationStatus: "idle" | "loading" | "preview" | "error";
+  revalidationError: ApiClientError | null;
+  revalidationPreview: RevalidationPreviewResponse | null;
+  appliedRevalidationTokens: string[];
+  clarificationHistory: ClarificationHistoryEntry[];
 
   activeFilter: RequirementFilter;
   categoryFilter: "all" | RequirementCategory;
@@ -64,6 +80,17 @@ interface WorkspaceState {
 
   updateQuestionText: (id: string, text: string) => void;
   toggleQuestionSelect: (id: string) => void;
+  addCustomQuestion: (question: string, priority: PriorityLevel, reason?: string) => void;
+  dismissQuestion: (id: string) => void;
+  restoreQuestion: (id: string) => void;
+  setQuestionDraftAnswer: (id: string, answer: string) => void;
+
+  submitRevalidation: (params: {
+    reply: ClientReplyRecord;
+    acknowledgeHostedProcessing: boolean;
+  }) => Promise<void>;
+  applyRevalidationPreview: () => void;
+  cancelRevalidationPreview: () => void;
 
   setActiveFilter: (filter: RequirementFilter) => void;
   setCategoryFilter: (cat: "all" | RequirementCategory) => void;
@@ -88,6 +115,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   userChecklistItems: [],
   editedQuestions: {},
   selectedQuestionIds: [],
+  customQuestions: [],
+  dismissedQuestionIds: [],
+  questionDraftAnswers: {},
+
+  clientReplies: [],
+  revalidationStatus: "idle",
+  revalidationError: null,
+  revalidationPreview: null,
+  appliedRevalidationTokens: [],
+  clarificationHistory: [],
 
   activeFilter: "all",
   categoryFilter: "all",
@@ -147,6 +184,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         userChecklistItems: [],
         editedQuestions: {},
         selectedQuestionIds: [],
+        customQuestions: [],
+        dismissedQuestionIds: [],
+        questionDraftAnswers: {},
+        clientReplies: [],
+        revalidationStatus: "idle",
+        revalidationError: null,
+        revalidationPreview: null,
+        appliedRevalidationTokens: [],
+        clarificationHistory: [],
         selectedRequirementId: null,
         activeEvidenceKey: null,
         _abortController: null,
@@ -198,6 +244,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       userChecklistItems: [],
       editedQuestions: {},
       selectedQuestionIds: [],
+      customQuestions: [],
+      dismissedQuestionIds: [],
+      questionDraftAnswers: {},
+      clientReplies: [],
+      revalidationStatus: "idle",
+      revalidationError: null,
+      revalidationPreview: null,
+      appliedRevalidationTokens: [],
+      clarificationHistory: [],
       activeFilter: "all",
       categoryFilter: "all",
       searchQuery: "",
@@ -265,6 +320,109 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         : [...s.selectedQuestionIds, id],
     })),
 
+  addCustomQuestion: (question, priority, reason) =>
+    set((s) => ({
+      customQuestions: [
+        ...s.customQuestions,
+        {
+          id: `q_custom_${Date.now()}`,
+          priority,
+          question: question.trim(),
+          reason: reason?.trim() || "Added by human reviewer for client clarification.",
+          linked_item_ids: ["manual_review"],
+        },
+      ],
+    })),
+
+  dismissQuestion: (id) =>
+    set((s) => ({
+      dismissedQuestionIds: s.dismissedQuestionIds.includes(id)
+        ? s.dismissedQuestionIds
+        : [...s.dismissedQuestionIds, id],
+    })),
+
+  restoreQuestion: (id) =>
+    set((s) => ({
+      dismissedQuestionIds: s.dismissedQuestionIds.filter((q) => q !== id),
+    })),
+
+  setQuestionDraftAnswer: (id, answer) =>
+    set((s) => ({
+      questionDraftAnswers: { ...s.questionDraftAnswers, [id]: answer },
+    })),
+
+  submitRevalidation: async ({ reply, acknowledgeHostedProcessing }) => {
+    const state = get();
+    if (!state.analysisResult || state.revalidationStatus === "loading") {
+      return;
+    }
+    const baseRequestId = state.analysisResult.request_id;
+    set({ revalidationStatus: "loading", revalidationError: null });
+    try {
+      const preview = await revalidateProjectRequest({
+        previous_analysis: state.analysisResult,
+        client_replies: [reply],
+        acknowledge_hosted_processing: acknowledgeHostedProcessing,
+      });
+      // Stale check: ensure workspace still holds the same analysis baseline
+      if (get().analysisResult?.request_id !== baseRequestId) {
+        return;
+      }
+      set({
+        revalidationStatus: "preview",
+        revalidationError: null,
+        revalidationPreview: preview,
+        clientReplies: [...state.clientReplies, reply],
+      });
+    } catch (err) {
+      const apiErr =
+        err instanceof ApiClientError
+          ? err
+          : new ApiClientError({
+              code: "REVALIDATION_ERROR",
+              message: "An unexpected error occurred during revalidation.",
+              status: 0,
+              retryable: true,
+            });
+      set({ revalidationStatus: "error", revalidationError: apiErr });
+    }
+  },
+
+  applyRevalidationPreview: () =>
+    set((s) => {
+      const preview = s.revalidationPreview;
+      if (!preview || s.appliedRevalidationTokens.includes(preview.revalidation_token)) {
+        return {};
+      }
+      const entry: ClarificationHistoryEntry = {
+        id: `hist_${Date.now()}`,
+        timestamp_iso: new Date().toISOString(),
+        revalidation_token: preview.revalidation_token,
+        replies: s.clientReplies.slice(-1),
+        transitions: preview.transitions,
+        questions_snapshot: [
+          ...(s.analysisResult?.questions ?? []),
+          ...s.customQuestions,
+        ],
+      };
+      // Note: editedSections are preserved separately and never converted to confirmed facts
+      return {
+        analysisResult: preview.proposed_analysis,
+        revalidationStatus: "idle",
+        revalidationPreview: null,
+        revalidationError: null,
+        appliedRevalidationTokens: [...s.appliedRevalidationTokens, preview.revalidation_token],
+        clarificationHistory: [...s.clarificationHistory, entry],
+      };
+    }),
+
+  cancelRevalidationPreview: () =>
+    set({
+      revalidationStatus: "idle",
+      revalidationPreview: null,
+      revalidationError: null,
+    }),
+
   setActiveFilter: (filter) => set({ activeFilter: filter }),
   setCategoryFilter: (cat) => set({ categoryFilter: cat }),
   setSearchQuery: (q) => set({ searchQuery: q }),
@@ -280,6 +438,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       checklistState: draft.checklistState ?? {},
       userChecklistItems: draft.userChecklistItems ?? [],
       editedQuestions: draft.editedQuestions ?? {},
+      customQuestions: draft.customQuestions ?? [],
+      dismissedQuestionIds: draft.dismissedQuestionIds ?? [],
+      questionDraftAnswers: draft.questionDraftAnswers ?? {},
+      clientReplies: draft.clientReplies ?? [],
+      clarificationHistory: draft.clarificationHistory ?? [],
+      revalidationStatus: "idle",
+      revalidationPreview: null,
+      revalidationError: null,
       _requestSeq: s._requestSeq + 1,
     })),
 }));

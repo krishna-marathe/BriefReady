@@ -17,6 +17,11 @@ export function DraftsDrawer() {
     checklistState,
     userChecklistItems,
     editedQuestions,
+    customQuestions,
+    dismissedQuestionIds,
+    questionDraftAnswers,
+    clientReplies,
+    clarificationHistory,
     loadDraft,
   } = useWorkspaceStore();
 
@@ -46,6 +51,11 @@ export function DraftsDrawer() {
       checklistState,
       userChecklistItems,
       editedQuestions,
+      customQuestions,
+      dismissedQuestionIds,
+      questionDraftAnswers,
+      clientReplies,
+      clarificationHistory,
     };
     const next = [newDraft, ...drafts].slice(0, 20);
     const res = saveLocalDrafts(next);

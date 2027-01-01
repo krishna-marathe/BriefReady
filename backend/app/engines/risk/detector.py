@@ -154,7 +154,7 @@ def detect_project_risks(
     if unclear_reqs or ambiguities:
         spans = [sp for r in unclear_reqs for sp in r.evidence_spans]
         if not spans:
-            spans = [a.evidence_span for a in ambiguities if a.evidence_span is not None]
+            spans = [sp for a in ambiguities for sp in a.evidence_spans]
         is_high = len(unclear_reqs) >= 3 or any(
             r.category == RequirementCategory.DELIVERABLE for r in unclear_reqs
         )

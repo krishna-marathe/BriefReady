@@ -5,8 +5,12 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.brief import Deliverable, ProjectBrief
-from app.schemas.clarification import ClarificationAnswer, ClarificationQuestion
-from app.schemas.common import PriorityLevel, ReadinessLevel
+from app.schemas.clarification import (
+    ClarificationAnswer,
+    ClarificationQuestion,
+    ClientReplyRecord,
+)
+from app.schemas.common import Classification, PriorityLevel, ReadinessLevel
 from app.schemas.evidence import EvidenceSpan
 from app.schemas.project import ProjectContext
 from app.schemas.requirement import (
@@ -15,7 +19,7 @@ from app.schemas.requirement import (
     MissingDecision,
     Requirement,
 )
-from app.schemas.source import SourceDocument
+from app.schemas.source import PrivacyWarning, SourceDocument
 
 
 class ReadinessFactor(BaseModel):
@@ -126,3 +130,41 @@ class ReviewState(BaseModel):
     clarification_answers: list[ClarificationAnswer] = Field(default_factory=list)
     has_unsaved_edits: bool = False
     last_updated_iso: str | None = None
+
+
+class RevalidationRequest(BaseModel):
+    """Request payload for POST /api/v1/revalidate (Phase 5B)."""
+
+    previous_analysis: AnalysisResult
+    client_replies: list[ClientReplyRecord] = Field(..., min_length=1, max_length=20)
+    acknowledge_hosted_processing: bool = False
+
+
+class RequirementTransition(BaseModel):
+    """Preview of a proposed requirement or gap change before user applies it."""
+
+    id: str = Field(..., min_length=1, max_length=64)
+    change_type: Literal[
+        "resolved", "new_requirement", "contradiction", "downgraded", "unchanged"
+    ]
+    requirement_id: str = Field(..., min_length=1, max_length=64)
+    previous_statement: str | None = None
+    proposed_statement: str = Field(..., min_length=1, max_length=600)
+    previous_classification: Classification | None = None
+    proposed_classification: Classification
+    supporting_evidence: list[EvidenceSpan] = Field(default_factory=list)
+    reply_id: str | None = None
+    explanation: str = Field(..., min_length=1, max_length=500)
+
+
+class RevalidationPreviewResponse(BaseModel):
+    """Stateless preview of proposed changes from client replies before applying."""
+
+    request_id: str = Field(..., min_length=1, max_length=128)
+    revalidation_token: str = Field(..., min_length=1, max_length=128)
+    transitions: list[RequirementTransition] = Field(default_factory=list)
+    proposed_analysis: AnalysisResult
+    privacy_warnings: list[PrivacyWarning] = Field(default_factory=list)
+    processing_notice: str = Field(
+        default="Revalidated using deterministic evidence checks and configured hosted AI."
+    )

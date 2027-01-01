@@ -243,23 +243,24 @@ ReadinessLevel: "Not Ready" | "Needs Clarification" | "Ready for Estimate"
 }
 ```
 
-### `POST /api/v1/revalidate` *(Tier C)*
-**Request Body**:
+### `POST /api/v1/revalidate` *(Phase 5B — Implemented)*
+**Request Body** (`RevalidationRequest`):
 ```json
 {
-  "raw_text": "Build a modern website with booking functionality. Need it ASAP.",
-  "profile_id": "website",
-  "current_requirements": [],
-  "clarifications": [
+  "previous_analysis": { "...": "AnalysisResult from /analyze" },
+  "client_replies": [
     {
-      "question_id": "q_01",
-      "question_text": "What should the booking functionality support?",
-      "answer_text": "Simple 30-minute consultation slots synced with Google Calendar, no online payment."
+      "id": "reply_001",
+      "reply_text": "Launch by 2027-04-15. Client will handle hosting.",
+      "source_type": "email",
+      "reply_date": "2027-01-01",
+      "related_question_ids": ["q_001"]
     }
-  ]
+  ],
+  "acknowledge_hosted_processing": true
 }
 ```
-**Response `200 OK`**: Returns updated `ReviewResponse` with newly resolved items tagged `origin: "clarification_resolved"` while `raw_text` remains identical.
+**Response `200 OK`** (`RevalidationPreviewResponse`): Returns `request_id`, `revalidation_token`, `transitions` (`RequirementTransition[]` with `change_type`, `previous_statement`, `proposed_statement`, `previous_classification`, `proposed_classification`, `supporting_evidence`, `explanation`), and `proposed_analysis` (`AnalysisResult` with regenerated brief, checklist, questions, readiness, and risks) for user review before applying. `previous_analysis.source_document` remains immutable.
 
 ---
 
